@@ -887,5 +887,452 @@
    "MAXI": 520150000
   },
   "general": 1942909830.099849
+ },
+ "2026-12": {
+  "subido": "2026-12-02T14:27:57.547Z",
+  "archivo": "Objetivos Diciembre y horas.xlsx",
+  "vendedores": [
+   {
+    "codigo": "20",
+    "nombre": "FLORES JAVIER",
+    "supervisor": "MARTIN PREVENTA",
+    "objetivo": 43552752.25660917
+   },
+   {
+    "codigo": "19",
+    "nombre": "GONZALEZ MARCELO",
+    "supervisor": "MARTIN PREVENTA",
+    "objetivo": 38086567.067782834
+   },
+   {
+    "codigo": "16",
+    "nombre": "GOMEZ MATÍAS",
+    "supervisor": "MARTIN PREVENTA",
+    "objetivo": 32032502.191118266
+   },
+   {
+    "codigo": "12",
+    "nombre": "GUTIERREZ MARCOS DAVID",
+    "supervisor": "MARTIN PREVENTA",
+    "objetivo": 31027540.906677
+   },
+   {
+    "codigo": "11",
+    "nombre": "SANCHEZ RICARDO",
+    "supervisor": "MARTIN PREVENTA",
+    "objetivo": 26748392.79428401
+   },
+   {
+    "codigo": "8",
+    "nombre": "PARRA MAXIMILIANO",
+    "supervisor": "MARTIN PREVENTA",
+    "objetivo": 26581014.176211804
+   },
+   {
+    "codigo": "5",
+    "nombre": "SCHELOVER RAUL",
+    "supervisor": "MARTIN PREVENTA",
+    "objetivo": 40251726.87840063
+   },
+   {
+    "codigo": "4",
+    "nombre": "TUR SPRINGER FERNANDO",
+    "supervisor": "MARTIN PREVENTA",
+    "objetivo": 42185933.62696886
+   },
+   {
+    "codigo": "22",
+    "nombre": "ALMIRON NICOLAS",
+    "supervisor": "MARTIN",
+    "objetivo": 118585833.086525
+   },
+   {
+    "codigo": "15",
+    "nombre": "GALARZA GERARDO",
+    "supervisor": "MARTIN",
+    "objetivo": 143542321.91870227
+   },
+   {
+    "codigo": "52",
+    "nombre": "RAVAROTTO EMANUEL",
+    "supervisor": "MARTIN",
+    "objetivo": 43849836.05885298
+   },
+   {
+    "codigo": "53",
+    "nombre": "SANDOVAL RODRIGO",
+    "supervisor": "MARTIN",
+    "objetivo": 45131154.0945331
+   },
+   {
+    "codigo": "2",
+    "nombre": "OJEDA NORBERTO",
+    "supervisor": "CRISTIAN",
+    "objetivo": 25739804.74795686
+   },
+   {
+    "codigo": "3",
+    "nombre": "VIDAL NAHUEL",
+    "supervisor": "CRISTIAN",
+    "objetivo": 28879599.8111121
+   },
+   {
+    "codigo": "18",
+    "nombre": "HERRERA PABLO",
+    "supervisor": "CRISTIAN",
+    "objetivo": 28042865.835360434
+   },
+   {
+    "codigo": "21",
+    "nombre": "CATAN MATIAS",
+    "supervisor": "CRISTIAN",
+    "objetivo": 40967744.783916354
+   },
+   {
+    "codigo": "23",
+    "nombre": "DELGADO JOSÉ",
+    "supervisor": "CRISTIAN",
+    "objetivo": 27143272.0821457
+   },
+   {
+    "codigo": "31",
+    "nombre": "RENZO RAMOS",
+    "supervisor": "CRISTIAN",
+    "objetivo": 36506535.27519992
+   },
+   {
+    "codigo": "44",
+    "nombre": "MONGES CESAR LUIS",
+    "supervisor": "CRISTIAN",
+    "objetivo": 28789934.7914786
+   },
+   {
+    "codigo": "54",
+    "nombre": "BARTSCHAT EMILIANO NAHUEL",
+    "supervisor": "CRISTIAN",
+    "objetivo": 48028486.9745018
+   },
+   {
+    "codigo": "32",
+    "nombre": "CABRAL GONZALO",
+    "supervisor": "GONZALO",
+    "objetivo": 95950469.5037459
+   },
+   {
+    "codigo": "36",
+    "nombre": "IBARROLA JORGE",
+    "supervisor": "GONZALO",
+    "objetivo": 20619249.0761578
+   },
+   {
+    "codigo": "9",
+    "nombre": "ESTIGARRIBIA DAVID",
+    "supervisor": "GONZALO",
+    "objetivo": 26834365.239815
+   },
+   {
+    "codigo": "40",
+    "nombre": "SOLIS EMMANUEL",
+    "supervisor": "GONZALO",
+    "objetivo": 44597871
+   },
+   {
+    "codigo": "27",
+    "nombre": "GOMEZ ADRIÁN",
+    "supervisor": "GONZALO",
+    "objetivo": 30822329.4505226
+   },
+   {
+    "codigo": "10",
+    "nombre": "BRITEZ EMMANUEL",
+    "supervisor": "GONZALO",
+    "objetivo": 28636084.1155018
+   },
+   {
+    "codigo": "28",
+    "nombre": "GOMEZ PABLO",
+    "supervisor": "GONZALO",
+    "objetivo": 28711459.1315382
+   },
+   {
+    "codigo": "33",
+    "nombre": "ESQUIVEL NICOLAS",
+    "supervisor": "GONZALO",
+    "objetivo": 22619249.0761578
+   },
+   {
+    "codigo": "37",
+    "nombre": "SALAJ EMILIO",
+    "supervisor": "GONZALO",
+    "objetivo": 27577810.1692948
+   },
+   {
+    "codigo": "24",
+    "nombre": "AZULA NICOLAS",
+    "supervisor": "GONZALO",
+    "objetivo": 27249375.1709886
+   },
+   {
+    "codigo": "7",
+    "nombre": "VALLEJOS EDUARDO",
+    "supervisor": "GONZALO",
+    "objetivo": 110000000
+   },
+   {
+    "codigo": "57",
+    "nombre": "FEDERRATH MARTIN",
+    "supervisor": "GONZALO",
+    "objetivo": 45200000
+   },
+   {
+    "codigo": "1",
+    "nombre": "VERA ERNESTO",
+    "supervisor": "GONZALO",
+    "objetivo": 33540234.652887
+   },
+   {
+    "codigo": "58",
+    "nombre": "BLADIMIR LEZCANO",
+    "supervisor": "MAXI",
+    "objetivo": 35159026.24838192
+   },
+   {
+    "codigo": "59",
+    "nombre": "LEIVA SILVIO",
+    "supervisor": "MAXI",
+    "objetivo": 32290347.0005658
+   },
+   {
+    "codigo": "49",
+    "nombre": "ESCOBAR RAÚL",
+    "supervisor": "MAXI",
+    "objetivo": 48907400.0009431
+   },
+   {
+    "codigo": "56",
+    "nombre": "JUAN ANDRES SANCHEZ",
+    "supervisor": "MAXI",
+    "objetivo": 69962655.001226
+   },
+   {
+    "codigo": "26",
+    "nombre": "PUJOL ERNESTO",
+    "supervisor": "MAXI",
+    "objetivo": 107588139.28200506
+   },
+   {
+    "codigo": "25",
+    "nombre": "KALATAKI GUSTAVO",
+    "supervisor": "MAXI",
+    "objetivo": 110472000
+   },
+   {
+    "codigo": "60",
+    "nombre": "SILVA ADRIAN",
+    "supervisor": "MAXI",
+    "objetivo": 69962650.00122598
+   },
+   {
+    "codigo": "43",
+    "nombre": "LEIVA ALEJANDRO",
+    "supervisor": "MAXI",
+    "objetivo": 83817400.0009431
+   }
+  ],
+  "horas": [
+   {
+    "codigo": "2",
+    "nombre": "OJEDA NORBERTO",
+    "horas": 5.2732
+   },
+   {
+    "codigo": "3",
+    "nombre": "VIDAL NAHUEL",
+    "horas": 6.6998
+   },
+   {
+    "codigo": "18",
+    "nombre": "HERRERA PABLO",
+    "horas": 6.3556
+   },
+   {
+    "codigo": "21",
+    "nombre": "CATAN MATIAS",
+    "horas": 6.3005
+   },
+   {
+    "codigo": "23",
+    "nombre": "DELGADO JOSÉ",
+    "horas": 5.9535
+   },
+   {
+    "codigo": "31",
+    "nombre": "RENZO RAMOS",
+    "horas": 6.4896
+   },
+   {
+    "codigo": "44",
+    "nombre": "MONGES CESAR LUIS",
+    "horas": 5.9665
+   },
+   {
+    "codigo": "54",
+    "nombre": "BARTSCHAT EMILIANO NAHUEL",
+    "horas": 6.1614
+   },
+   {
+    "codigo": "56",
+    "nombre": "JUAN ANDRES SANCHEZ",
+    "horas": 2.8168
+   },
+   {
+    "codigo": "4",
+    "nombre": "TUR SPRINGER FERNANDO",
+    "horas": 6.5005
+   },
+   {
+    "codigo": "5",
+    "nombre": "SCHELOVER RAUL",
+    "horas": 7.173
+   },
+   {
+    "codigo": "8",
+    "nombre": "PARRA MAXIMILIANO",
+    "horas": 6.3563
+   },
+   {
+    "codigo": "11",
+    "nombre": "SANCHEZ RICARDO",
+    "horas": 7.2603
+   },
+   {
+    "codigo": "12",
+    "nombre": "GUTIERREZ MARCOS DAVID",
+    "horas": 6.2322
+   },
+   {
+    "codigo": "16",
+    "nombre": "GOMEZ MATÍAS",
+    "horas": 6.1336
+   },
+   {
+    "codigo": "19",
+    "nombre": "GONZALEZ MARCELO",
+    "horas": 6.2716
+   },
+   {
+    "codigo": "20",
+    "nombre": "FLORES JAVIER",
+    "horas": 6.6662
+   },
+   {
+    "codigo": "49",
+    "nombre": "ESCOBAR RAÚL",
+    "horas": 6.414
+   },
+   {
+    "codigo": "1",
+    "nombre": "VERA ERNESTO",
+    "horas": 7.1736
+   },
+   {
+    "codigo": "9",
+    "nombre": "ESTIGARRIBIA DAVID",
+    "horas": 5.8689
+   },
+   {
+    "codigo": "10",
+    "nombre": "BRITEZ EMMANUEL",
+    "horas": 6.0131
+   },
+   {
+    "codigo": "24",
+    "nombre": "AZULA NICOLAS",
+    "horas": 6.0643
+   },
+   {
+    "codigo": "27",
+    "nombre": "GOMEZ ADRIÁN",
+    "horas": 5.8336
+   },
+   {
+    "codigo": "28",
+    "nombre": "GOMEZ PABLO",
+    "horas": 5.7441
+   },
+   {
+    "codigo": "33",
+    "nombre": "ESQUIVEL NICOLAS",
+    "horas": 5.3771
+   },
+   {
+    "codigo": "36",
+    "nombre": "IBARROLA JORGE",
+    "horas": 6.327
+   },
+   {
+    "codigo": "37",
+    "nombre": "SALAJ EMILIO",
+    "horas": 5.6357
+   },
+   {
+    "codigo": "40",
+    "nombre": "SOLIS EMMANUEL",
+    "horas": 4.8034
+   },
+   {
+    "codigo": "52",
+    "nombre": "RAVAROTTO EMANUEL",
+    "horas": 4.7092
+   },
+   {
+    "codigo": "53",
+    "nombre": "SANDOVAL RODRIGO",
+    "horas": 4.6228
+   },
+   {
+    "codigo": "15",
+    "nombre": "GALARZA GERARDO",
+    "horas": 4.3241
+   },
+   {
+    "codigo": "22",
+    "nombre": "ALMIRON NICOLAS",
+    "horas": 5.123
+   },
+   {
+    "codigo": "7",
+    "nombre": "VALLEJOS EDUARDO",
+    "horas": 3.1642
+   },
+   {
+    "codigo": "32",
+    "nombre": "CABRAL GONZALO",
+    "horas": 3.8522
+   },
+   {
+    "codigo": "57",
+    "nombre": "FEDERRATH MARTIN",
+    "horas": 4.3155
+   },
+   {
+    "codigo": "59",
+    "nombre": "LEIVA SILVIO",
+    "horas": 1.2499
+   },
+   {
+    "codigo": "60",
+    "nombre": "SILVA ADRIAN",
+    "horas": 3.2324
+   }
+  ],
+  "subtotales": {
+   "MARTIN PREVENTA": 280466429.8980526,
+   "MARTIN": 351109145.1586133,
+   "CRISTIAN": 264098244.3016718,
+   "GONZALO": 542358496.5866095,
+   "MAXI": 558159617.535291
+  },
+  "general": 1996191933.4802384
  }
 }
