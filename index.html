@@ -133,6 +133,8 @@ header{background:var(--surface);border-bottom:1px solid var(--border);padding:1
 .cc-cps{width:100%;border-collapse:collapse;margin:0 0 8px;font-family:'Roboto Mono',monospace;font-size:0.62rem;}
 .cc-cps th{color:var(--muted);font-weight:400;text-align:left;padding:3px 4px;border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:0.06em;font-size:0.55rem;}
 #pg-ctacte .cob-split>*{min-width:0;}
+@media(min-width:901px){#pg-ctacte .cob-split{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);}}
+#pg-ctacte .ts table th,#pg-ctacte .ts table td{padding-left:6px;padding-right:6px;white-space:nowrap;}
 .cc-cps{table-layout:fixed;}
 .cc-cps td{padding:3px 4px;border-bottom:1px solid #1a1e29;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .cc-cps col.cf{width:15%;} .cc-cps col.cm{width:12%;} .cc-cps col.cs{width:24%;}
@@ -194,7 +196,7 @@ main{padding:13px;max-width:1400px;margin:0 auto;}
 .kstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin-bottom:12px;}
 .kpi{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:13px 11px;position:relative;overflow:hidden;}
 .kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent);}
-.kpi.o::before{background:var(--accent2);} .kpi.p::before{background:var(--accent3);} .kpi.y::before{background:var(--warn);}
+.kpi.o::before{background:var(--accent2);} .kpi.g::before{background:#4fc3f7;} .kpi.p::before{background:var(--accent3);} .kpi.y::before{background:var(--warn);}
 .kl{font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;}
 .kv{font-size:1.25rem;font-weight:800;line-height:1;}.kv-big{font-size:clamp(0.95rem,1.35vw,1.25rem);white-space:nowrap;letter-spacing:-0.01em;}
 .ks{font-size:0.57rem;color:var(--muted);margin-top:4px;font-family:'Roboto Mono',monospace;}
@@ -514,11 +516,11 @@ tr.sup-group-sum td{
       <div class="cob-split">
       <div class="panel">
         <div class="ptitle" style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><span style="display:inline-flex;align-items:center;gap:8px"><span class="dot p"></span>Saldos en cuenta corriente <span id="cc-fecha" style="font-family:'Roboto Mono',monospace;font-size:0.62rem;font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0;margin-left:6px"></span></span><button class="cc-xls" onclick="exportCcExcel()" title="Bajar a Excel lo que se ve (con los filtros de supervisor, empresa y clientes especiales): vendedores, clientes y comprobantes">⬇ Excel</button></div>
-        <div class="ts hm"><table><thead><tr><th>Vendedor</th><th>Clientes</th><th>Saldo</th><th>Vencido</th><th>% venc.</th><th>Mora máx.</th></tr></thead><tbody id="tb-cc"></tbody></table></div>
+        <div class="ts hm"><table><thead><tr><th>Vendedor</th><th>Clientes</th><th>Saldo</th><th title="Cheques recibidos en cartera, todavía no acreditados">Cheques</th><th title="Saldo deudor + cheques a acreditar">Pend. cobro</th><th>Vencido</th><th>% venc.</th><th>Mora máx.</th></tr></thead><tbody id="tb-cc"></tbody></table></div>
         <div class="mc" id="mc-cc"></div>
       </div>
       <div class="panel cob-detail-panel" id="cc-detail-panel">
-        <div class="ptitle"><span class="dot o"></span>Clientes con saldo</div>
+        <div class="ptitle"><span class="dot o"></span>Clientes con saldo o cheques</div>
         <div id="cc-detail"></div>
       </div>
       </div>
@@ -1420,6 +1422,10 @@ function renderEntDetail() {
 // Vencido de un cliente = comprobantes vencidos con saldo positivo menos sus créditos/anticipos (los créditos
 // se descuentan primero de lo vencido), nunca menos de 0.
 window.SALDOS = null;
+// Cheques recibidos EN CARTERA (todavía no acreditados): GET /api/saldos?tipo=cheques -> data/cheques_cartera.json
+// { subido, archivo, fecha, chq:[{e,c,cn,v,b,n,fi,fp,fe,imp,ec,o}] }. Se suman como deuda pendiente de cobro
+// (Pendiente de cobro = saldo deudor + cheques); no cambian el vencido ni la mora.
+window.CHEQUES = null;
 let ccSel = null, ccEmp = 'TODAS';
 // Clientes especiales (FULL 24, MILA, IMPERIO TWO): el tilde "Clientes especiales" los muestra u oculta.
 // Por defecto NO se muestran; si se tilda, se agregan. La elección queda guardada en este navegador.
@@ -1451,21 +1457,35 @@ async function loadSaldos() {
     const r = await fetch('/api/saldos', { cache: 'no-store' });
     if (r.ok) window.SALDOS = await r.json();
   } catch (_) {}
+  try {
+    const r = await fetch('/api/saldos?tipo=cheques', { cache: 'no-store' });
+    if (r.ok) window.CHEQUES = await r.json();
+  } catch (_) {}
 }
 function ccData() {
   const S = window.SALDOS;
   if (!S || !Array.isArray(S.cps)) return null;
-  const cps = S.cps.filter(x => (ccEmp === 'TODAS' || (x.e || '—') === ccEmp) && (ccConEsp || !CC_ESPECIALES.has(x.c)));
+  const pasa = x => (ccEmp === 'TODAS' || (x.e || '—') === ccEmp) && (ccConEsp || !CC_ESPECIALES.has(x.c));
+  const cps = S.cps.filter(pasa);
+  const chq = ((window.CHEQUES || {}).chq || []).filter(pasa);
   const vend = {};
-  cps.forEach(x => {
-    const av = A.find(a => a.codigo === x.v);
-    const V = vend[x.v] || (vend[x.v] = { codigo: x.v, nombre: av ? av.nombre : (x.vn || ('Vendedor ' + x.v)),
+  const getV = (v, vn) => {
+    const av = A.find(a => a.codigo === v);
+    return vend[v] || (vend[v] = { codigo: v, nombre: av ? av.nombre : (vn || (v === '0' ? 'SIN VENDEDOR' : 'Vendedor ' + v)),
       supervisor: av ? av.supervisor : 'SIN SUPERVISOR', cli: {} });
-    const C = V.cli[x.c] || (V.cli[x.c] = { id: x.c, nombre: x.cn, loc: x.loc, ruta: x.r, cps: [] });
+  };
+  cps.forEach(x => {
+    const V = getV(x.v, x.vn);
+    const C = V.cli[x.c] || (V.cli[x.c] = { id: x.c, nombre: x.cn, loc: x.loc, ruta: x.r, cps: [], chq: [] });
     C.cps.push(x);
   });
+  chq.forEach(x => {
+    const V = getV(x.v || '0');
+    const C = V.cli[x.c] || (V.cli[x.c] = { id: x.c, nombre: x.cn, loc: '', ruta: '', cps: [], chq: [] });
+    C.chq.push(x);
+  });
   const rows = Object.values(vend).map(V => {
-    let saldo = 0, venc = 0, aFavor = 0, mora = 0, nCli = 0;
+    let saldo = 0, venc = 0, aFavor = 0, mora = 0, nCli = 0, cheques = 0, nChq = 0;
     const age = { av: 0, a1: 0, a2: 0, a3: 0, a4: 0 };
     const clientes = Object.values(V.cli).map(C => {
       let s = 0, pv = 0, neg = 0, m = 0;
@@ -1475,19 +1495,24 @@ function ccData() {
         else if (x.ve) { pv += x.s; if (x.d > m) m = x.d; }
       });
       C.cps.sort((a, b) => (a.f || '').localeCompare(b.f || ''));
+      C.chq.sort((a, b) => (a.fp || '').localeCompare(b.fp || ''));
       const v = Math.max(0, Math.min(pv + neg, s));
-      return { ...C, saldo: s, vencido: v, mora: v > 0.5 ? m : 0 };
+      const ch = C.chq.reduce((a, x) => a + x.imp, 0);
+      return { ...C, saldo: s, vencido: v, mora: v > 0.5 ? m : 0, cheques: ch, pend: Math.max(0, s) + ch };
     });
     clientes.forEach(C => {
+      cheques += C.cheques; nChq += C.chq.length;
       if (C.saldo > 0.5) {
         saldo += C.saldo; nCli++; venc += C.vencido; if (C.mora > mora) mora = C.mora;
         C.cps.forEach(x => { if (x.s > 0) age[ccAgeKey(x)] += x.s; });
       } else if (C.saldo < -0.5) aFavor += C.saldo;
     });
     clientes.sort((a, b) => b.saldo - a.saldo);
-    return { codigo: V.codigo, nombre: V.nombre, supervisor: V.supervisor, saldo, vencido: venc, aFavor, mora, clientes: nCli, lista: clientes, age };
+    return { codigo: V.codigo, nombre: V.nombre, supervisor: V.supervisor, saldo, vencido: venc, aFavor, mora, clientes: nCli, lista: clientes, age,
+      cheques, nChq, pend: saldo + cheques };
   });
   const empS = {}; S.cps.forEach(x => { empS[x.e || '—'] = (empS[x.e || '—'] || 0) + Math.abs(x.s); });
+  ((window.CHEQUES || {}).chq || []).forEach(x => { empS[x.e || '—'] = (empS[x.e || '—'] || 0) + Math.abs(x.imp); });
   return { rows: filt(rows), empresas: Object.keys(empS).sort((a, b) => empS[b] - empS[a]) };
 }
 function ccAgeBar(age, big) {
@@ -1508,12 +1533,13 @@ function renderCc() {
   if (!D) {
     document.getElementById('kpi-cc').innerHTML = '';
     document.getElementById('cc-emp').innerHTML = '';
-    tb.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px">Todavía no se cargaron saldos. Subí el Excel de saldos de Chess desde el panel admin.</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px">Todavía no se cargaron saldos. Subí el Excel de saldos de Chess desde el panel admin.</td></tr>`;
     document.getElementById('mc-cc').innerHTML = '';
     renderCcDetail(null);
     return;
   }
-  const espS = S.cps.filter(x => CC_ESPECIALES.has(x.c) && (ccEmp === 'TODAS' || (x.e || '—') === ccEmp)).reduce((a, x) => a + x.s, 0);
+  const espS = S.cps.filter(x => CC_ESPECIALES.has(x.c) && (ccEmp === 'TODAS' || (x.e || '—') === ccEmp)).reduce((a, x) => a + x.s, 0)
+    + ((window.CHEQUES || {}).chq || []).filter(x => CC_ESPECIALES.has(x.c) && (ccEmp === 'TODAS' || (x.e || '—') === ccEmp)).reduce((a, x) => a + x.imp, 0);
   document.getElementById('cc-emp').innerHTML = (D.empresas.length > 1
     ? ['TODAS', ...D.empresas].map(e => `<button class="${ccEmp === e ? 'on' : ''}" onclick="ccSetEmp('${e.replace(/'/g, "\\'")}')">${e === 'TODAS' ? 'Todas las empresas' : e}</button>`).join('')
     : '') + `<label class="cc-esp${ccConEsp ? ' on' : ''}" title="FULL 24, MILA e IMPERIO TWO (${CC_ESPECIALES.size} códigos de cliente) · saldo ${fmt(espS)}"><input type="checkbox" ${ccConEsp ? 'checked' : ''} onchange="ccSetEsp(this.checked)">Clientes especiales <span>${fmtS(espS)}</span></label>`;
@@ -1521,12 +1547,19 @@ function renderCc() {
   const tot = base.reduce((s, x) => s + x.saldo, 0);
   const venc = base.reduce((s, x) => s + x.vencido, 0);
   const aFav = base.reduce((s, x) => s + x.aFavor, 0);
+  const chT = base.reduce((s, x) => s + x.cheques, 0), nChT = base.reduce((s, x) => s + x.nChq, 0);
+  const CH = window.CHEQUES;
+  const hoyIso = hoyAR(), en7 = new Date(new Date(hoyIso + 'T12:00:00').getTime() + 7 * 864e5).toISOString().slice(0, 10);
+  const chProx = base.reduce((s, x) => s + x.lista.reduce((a, c) => a + c.chq.filter(q => (q.fp || '') <= en7).reduce((b, q) => b + q.imp, 0), 0), 0);
+  const chFecha = CH && CH.fecha ? CH.fecha.slice(8, 10) + '/' + CH.fecha.slice(5, 7) : '';
   const cliSet = new Set(); base.forEach(x => x.lista.forEach(c => { if (c.saldo > 0.5) cliSet.add(c.id); }));
   const age = { av: 0, a1: 0, a2: 0, a3: 0, a4: 0 }; base.forEach(x => CC_AGE.forEach(b => { age[b.k] += x.age[b.k]; }));
   const subido = S.subido ? new Date(S.subido) : null;
   const dias = S.fecha ? Math.round((new Date(hoyAR() + 'T12:00:00') - new Date(S.fecha + 'T12:00:00')) / 864e5) : null;
   document.getElementById('kpi-cc').innerHTML =
     `<div class="kpi"><div class="kl">Saldo deudor</div><div class="kv kv-big">${fmt(tot)}</div><div class="ks">${fechaTxt ? 'al ' + fechaTxt : ''}${dias > 1 ? ` <span style="color:var(--warn)">· hace ${dias} días</span>` : ''}</div></div>` +
+    `<div class="kpi g"><div class="kl">Cheques a acreditar</div><div class="kv kv-big">${CH ? fmt(chT) : '—'}</div><div class="ks" title="Cheques recibidos en cartera, todavía no acreditados">${CH ? `${nChT} cheques · ${fmtS(chProx)} en 7 días${chFecha ? ' · al ' + chFecha : ''}` : 'sin datos de cheques'}</div></div>` +
+    `<div class="kpi"><div class="kl">Pendiente de cobro</div><div class="kv kv-big">${fmt(tot + chT)}</div><div class="ks">saldo + cheques</div></div>` +
     `<div class="kpi o"><div class="kl">Vencido</div><div class="kv kv-big" style="color:var(--danger)">${fmt(venc)}</div><div class="ks">${tot > 0 ? (venc / tot * 100).toFixed(1) : '0.0'}% del saldo</div></div>` +
     `<div class="kpi p"><div class="kl">Clientes con saldo</div><div class="kv">${cliSet.size}</div><div class="ks">deudores</div></div>` +
     `<div class="kpi y"><div class="kl">Más de 90 días</div><div class="kv kv-big">${fmt(age.a4)}</div><div class="ks" title="Clientes con saldo a favor (créditos y anticipos sin aplicar): ${fmt(aFav)}">a favor ${fmtS(-aFav)} · ${subido ? 'subido ' + subido.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) + ' ' + subido.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''}</div></div>`;
@@ -1534,11 +1567,11 @@ function renderCc() {
   const moraCol = d => d > 90 ? 'var(--danger)' : d > 30 ? '#ff9f43' : d > 0 ? 'var(--warn)' : 'var(--muted)';
   let rows = '', mcRows = '';
   supOrder.forEach(sup => {
-    const group = base.filter(x => x.supervisor === sup).sort((a, b) => b.saldo - a.saldo);
+    const group = base.filter(x => x.supervisor === sup).sort((a, b) => b.pend - a.pend);
     if (!group.length) return;
     const col = sc(sup);
-    const gS = group.reduce((s, x) => s + x.saldo, 0), gV = group.reduce((s, x) => s + x.vencido, 0);
-    rows += `<tr class="sup-group-hdr"><td colspan="6" style="color:${col};border-bottom-color:${col}">
+    const gS = group.reduce((s, x) => s + x.saldo, 0), gV = group.reduce((s, x) => s + x.vencido, 0), gC = group.reduce((s, x) => s + x.cheques, 0);
+    rows += `<tr class="sup-group-hdr"><td colspan="8" style="color:${col};border-bottom-color:${col}">
       <span style="display:inline-flex;align-items:center;gap:8px;">
         <span style="width:8px;height:8px;border-radius:50%;background:${col};display:inline-block"></span>${sl(sup)}
         <span style="font-family:'Roboto Mono',monospace;font-size:0.6rem;font-weight:400;color:var(--muted)">${group.length} vendedores</span>
@@ -1549,18 +1582,20 @@ function renderCc() {
       const pv = x.saldo > 0 ? x.vencido / x.saldo * 100 : 0;
       const vSel = ccSel === x.codigo ? ' sel' : '';
       const sCol = x.saldo < 0 ? 'color:var(--accent)' : 'color:var(--text);font-weight:700';
-      rows += `<tr class="hst-vendor-row cob-click${vSel}" onclick="selectCc('${x.codigo}')" title="Ver clientes con saldo"><td class="nc"><span style="color:var(--muted);font-size:0.62rem;margin-right:4px">${x.codigo}</span>${x.nombre}</td><td>${x.clientes}</td><td style="${sCol}">${fmt(x.saldo)}</td><td style="color:${x.vencido > 0.5 ? 'var(--danger)' : 'var(--muted)'}">${fmt(x.vencido)}</td><td><div class="mbw"><div class="mbbg"><div class="mbf d" style="width:${Math.max(0, Math.min(pv, 100))}%"></div></div><span>${pv.toFixed(0)}%</span></div></td><td style="color:${moraCol(x.mora)}">${x.mora ? x.mora + ' d' : '—'}</td></tr>`;
-      mcRows += `<div class="mcard cob-click${vSel}" onclick="selectCc('${x.codigo}')" style="border-left:3px solid ${col}"><div class="mcnm"><span style="color:var(--muted);font-size:0.62rem;margin-right:4px">${x.codigo}</span>${x.nombre}</div><div class="mcr"><span>Saldo</span><span style="${sCol}">${fmt(x.saldo)}</span></div><div class="mcr"><span>Vencido</span><span style="color:${x.vencido > 0.5 ? 'var(--danger)' : 'var(--muted)'}">${fmt(x.vencido)} · ${pv.toFixed(0)}%</span></div><div class="mcr"><span>Clientes · mora máx.</span><span>${x.clientes} · <span style="color:${moraCol(x.mora)}">${x.mora ? x.mora + ' d' : '—'}</span></span></div></div>`;
+      rows += `<tr class="hst-vendor-row cob-click${vSel}" onclick="selectCc('${x.codigo}')" title="Ver clientes con saldo"><td class="nc"><span style="color:var(--muted);font-size:0.62rem;margin-right:4px">${x.codigo}</span>${x.nombre}</td><td>${x.clientes}</td><td style="${sCol}">${fmt(x.saldo)}</td><td style="color:${x.cheques > 0.5 ? '#4fc3f7' : 'var(--muted)'}" title="${x.nChq} cheques">${x.cheques > 0.5 ? fmt(x.cheques) : '—'}</td><td style="color:var(--text);font-weight:700">${fmt(x.pend)}</td><td style="color:${x.vencido > 0.5 ? 'var(--danger)' : 'var(--muted)'}">${fmt(x.vencido)}</td><td style="color:${pv >= 50 ? 'var(--danger)' : pv >= 25 ? 'var(--warn)' : 'var(--muted)'}">${pv.toFixed(0)}%</td><td style="color:${moraCol(x.mora)}">${x.mora ? x.mora + ' d' : '—'}</td></tr>`;
+      mcRows += `<div class="mcard cob-click${vSel}" onclick="selectCc('${x.codigo}')" style="border-left:3px solid ${col}"><div class="mcnm"><span style="color:var(--muted);font-size:0.62rem;margin-right:4px">${x.codigo}</span>${x.nombre}</div><div class="mcr"><span>Saldo</span><span style="${sCol}">${fmt(x.saldo)}</span></div>${x.cheques > 0.5 ? `<div class="mcr"><span>Cheques · pend. cobro</span><span><span style="color:#4fc3f7">${fmtS(x.cheques)}</span> · ${fmt(x.pend)}</span></div>` : ''}<div class="mcr"><span>Vencido</span><span style="color:${x.vencido > 0.5 ? 'var(--danger)' : 'var(--muted)'}">${fmt(x.vencido)} · ${pv.toFixed(0)}%</span></div><div class="mcr"><span>Clientes · mora máx.</span><span>${x.clientes} · <span style="color:${moraCol(x.mora)}">${x.mora ? x.mora + ' d' : '—'}</span></span></div></div>`;
     });
     rows += `<tr class="sup-group-sum" style="font-weight:700;background:#1a1d28">
       <td style="color:#ffffff;font-weight:800">${sl(sup)}</td>
       <td style="color:#ffffff">${group.reduce((s, x) => s + x.clientes, 0)}</td>
       <td style="color:#ffffff">${fmt(gS)}</td>
+      <td style="color:#4fc3f7">${gC > 0.5 ? fmt(gC) : '—'}</td>
+      <td style="color:#ffffff">${fmt(gS + gC)}</td>
       <td style="color:var(--danger)">${fmt(gV)}</td>
       <td style="color:var(--accent)">${gS > 0 ? (gV / gS * 100).toFixed(0) : '0'}%</td>
       <td style="color:#ffffff">${Math.max(0, ...group.map(x => x.mora)) || '—'}${group.some(x => x.mora) ? ' d' : ''}</td></tr>`;
   });
-  tb.innerHTML = rows || `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px">Sin saldos para este filtro.</td></tr>`;
+  tb.innerHTML = rows || `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px">Sin saldos para este filtro.</td></tr>`;
   document.getElementById('mc-cc').innerHTML = mcRows;
   renderCcDetail(base);
 }
@@ -1591,20 +1626,25 @@ function exportCcExcel() {
   const r2 = n => Math.round(n * 100) / 100;
   const supOrder = cur === 'TODOS' ? [...SUPS] : [cur];
   const rows = [...D.rows].sort((a, b) => (supOrder.indexOf(a.supervisor) - supOrder.indexOf(b.supervisor)) || (b.saldo - a.saldo));
-  const vend = [['Supervisor', 'Cód. vendedor', 'Vendedor', 'Clientes con saldo', 'Saldo deudor', 'Vencido', '% vencido', 'Mora máx. (días)',
-    'A vencer', '1-30 días', '31-60 días', '61-90 días', 'Más de 90 días', 'Saldo a favor']];
+  const vend = [['Supervisor', 'Cód. vendedor', 'Vendedor', 'Clientes con saldo', 'Saldo deudor', 'Cheques a acreditar', 'Pendiente de cobro',
+    'Vencido', '% vencido', 'Mora máx. (días)', 'A vencer', '1-30 días', '31-60 días', '61-90 días', 'Más de 90 días', 'Saldo a favor']];
   const cli = [['Supervisor', 'Cód. vendedor', 'Vendedor', 'Cód. cliente', 'Cliente', 'Localidad', 'Ruta', 'Cliente especial',
-    'Saldo', 'Vencido', 'Mora máx. (días)', 'Comprobantes', 'Situación']];
+    'Saldo', 'Cheques a acreditar', 'Pendiente de cobro', 'Vencido', 'Mora máx. (días)', 'Comprobantes', 'Cheques', 'Situación']];
+  const chs = [['Supervisor', 'Cód. vendedor', 'Vendedor', 'Empresa', 'Cód. cliente', 'Cliente', 'Cliente especial', 'Banco', 'Tipo',
+    'Número', 'Fecha ingreso', 'Fecha emisión', 'Fecha presentación', 'Días para acreditar', 'Importe', 'Origen']];
+  const hoyD = fecha(hoyAR());
   const cps = [['Supervisor', 'Cód. vendedor', 'Vendedor', 'Empresa', 'Cód. cliente', 'Cliente', 'Localidad', 'Ruta', 'Cliente especial',
     'Tipo comprobante', 'Número', 'Fecha', 'Vencimiento', 'Vencido', 'Días de mora', 'Antigüedad', 'Importe total', 'Saldo']];
   rows.forEach(v => {
     const sup = sl(v.supervisor);
-    vend.push([sup, +v.codigo, v.nombre, v.clientes, r2(v.saldo), r2(v.vencido), v.saldo > 0 ? v.vencido / v.saldo : 0, v.mora || 0,
+    vend.push([sup, +v.codigo, v.nombre, v.clientes, r2(v.saldo), r2(v.cheques), r2(v.pend), r2(v.vencido), v.saldo > 0 ? v.vencido / v.saldo : 0, v.mora || 0,
       r2(v.age.av), r2(v.age.a1), r2(v.age.a2), r2(v.age.a3), r2(v.age.a4), r2(v.aFavor)]);
-    [...v.lista].sort((a, b) => b.saldo - a.saldo).forEach(c => {
+    [...v.lista].sort((a, b) => b.pend - a.pend || b.saldo - a.saldo).forEach(c => {
       const esp = CC_ESPECIALES.has(c.id) ? 'SI' : 'NO';
-      cli.push([sup, +v.codigo, v.nombre, +c.id, c.nombre, c.loc || '', c.ruta || '', esp, r2(c.saldo), r2(c.vencido), c.mora || 0,
-        c.cps.length, c.saldo > 0.5 ? 'Deudor' : c.saldo < -0.5 ? 'Saldo a favor' : 'Saldado']);
+      cli.push([sup, +v.codigo, v.nombre, +c.id, c.nombre, c.loc || '', c.ruta || '', esp, r2(c.saldo), r2(c.cheques), r2(c.pend), r2(c.vencido), c.mora || 0,
+        c.cps.length, c.chq.length, c.saldo > 0.5 ? 'Deudor' : c.saldo < -0.5 ? 'Saldo a favor' : c.cheques > 0.5 ? 'Solo cheques' : 'Saldado']);
+      c.chq.forEach(q => chs.push([sup, +v.codigo, v.nombre, q.e || '', +c.id, c.nombre, esp, q.b || '', q.ec ? 'E-cheq' : 'Físico', q.n || '',
+        fecha(q.fi), fecha(q.fe), fecha(q.fp), q.fp ? Math.round((fecha(q.fp) - hoyD) / 864e5) : null, r2(q.imp), q.o || '']));
       c.cps.forEach(x => cps.push([sup, +v.codigo, v.nombre, x.e || '', +c.id, c.nombre, x.loc || '', x.r || '', esp,
         x.t || '', x.nro || '', fecha(x.f), fecha(x.fv), x.ve ? 'SI' : 'NO', x.ve ? x.d : 0, x.s > 0 ? tramo(x) : 'Crédito / a favor', r2(x.imp), r2(x.s)]));
     });
@@ -1633,22 +1673,29 @@ function exportCcExcel() {
     ['Saldo deudor', r2(D.rows.reduce((s, x) => s + x.saldo, 0))],
     ['Vencido', r2(D.rows.reduce((s, x) => s + x.vencido, 0))],
     ['Saldo a favor', r2(D.rows.reduce((s, x) => s + x.aFavor, 0))],
+    ['Cheques a acreditar', r2(D.rows.reduce((s, x) => s + x.cheques, 0))],
+    ['Pendiente de cobro', r2(D.rows.reduce((s, x) => s + x.pend, 0))],
+    ['Cheques al', fecha((window.CHEQUES || {}).fecha)],
     [],
     ['Notas'],
     ['Saldo deudor: suma de los clientes con saldo positivo. Los clientes con saldo a favor se informan aparte.'],
     ['Vencido de un cliente: comprobantes vencidos menos sus créditos/anticipos (se descuentan primero de lo vencido).'],
     ['Supervisor: el del tablero según el código de vendedor ("Sin sup." = sin vendedor o vendedor fuera del tablero).'],
     ['Antigüedad (hoja Vendedores): comprobantes con saldo positivo de clientes deudores, por días de mora.'],
+    ['Cheques a acreditar: cheques recibidos EN CARTERA (todavía no acreditados). Pendiente de cobro = saldo deudor + cheques.'],
+    ['Vendedor de un cheque: el de los comprobantes del cliente en cta cte; si no tiene, el de su ruta vigente.'],
   ];
   const wsI = XLSX.utils.aoa_to_sheet(filtros, { cellDates: true });
   ['B2'].forEach(a => { if (wsI[a]) wsI[a].z = 'dd/mm/yyyy'; });
   ['B3', 'B4'].forEach(a => { if (wsI[a]) wsI[a].z = 'dd/mm/yyyy hh:mm'; });
-  ['B9', 'B10', 'B11'].forEach(a => { if (wsI[a]) wsI[a].z = '#,##0.00'; });
+  ['B9', 'B10', 'B11', 'B12', 'B13'].forEach(a => { if (wsI[a]) wsI[a].z = '#,##0.00'; });
+  if (wsI.B14) wsI.B14.z = 'dd/mm/yyyy';
   wsI['!cols'] = [{ wch: 22 }, { wch: 40 }];
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, hoja(vend, [4, 5, 8, 9, 10, 11, 12, 13], [6], [], [16, 8, 28, 10, 16, 16, 10, 10, 15, 15, 15, 15, 15, 15]), 'Vendedores');
-  XLSX.utils.book_append_sheet(wb, hoja(cli, [8, 9], [], [], [16, 8, 26, 9, 36, 18, 22, 9, 15, 15, 10, 8, 13]), 'Clientes');
+  XLSX.utils.book_append_sheet(wb, hoja(vend, [4, 5, 6, 7, 10, 11, 12, 13, 14, 15], [8], [], [16, 8, 28, 10, 16, 16, 16, 16, 10, 10, 15, 15, 15, 15, 15, 15]), 'Vendedores');
+  XLSX.utils.book_append_sheet(wb, hoja(cli, [8, 9, 10, 11], [], [], [16, 8, 26, 9, 36, 18, 22, 9, 15, 15, 15, 15, 10, 8, 8, 13]), 'Clientes');
   XLSX.utils.book_append_sheet(wb, hoja(cps, [16, 17], [], [11, 12], [16, 8, 26, 22, 9, 36, 18, 22, 9, 26, 22, 11, 11, 8, 8, 16, 15, 15]), 'Comprobantes');
+  if (chs.length > 1) XLSX.utils.book_append_sheet(wb, hoja(chs, [14], [], [10, 11, 12], [16, 8, 26, 22, 9, 36, 9, 24, 8, 12, 11, 11, 11, 9, 15, 26]), 'Cheques');
   XLSX.utils.book_append_sheet(wb, wsI, 'Info');
   const suf = [cur === 'TODOS' ? '' : sl(cur), ccEmp === 'TODAS' ? '' : ccEmp, ccConEsp ? 'con_especiales' : ''].filter(Boolean).join('_').replace(/[^\wÁÉÍÓÚÑáéíóúñ-]+/g, '_');
   XLSX.writeFile(wb, `CtaCte_${S.fecha || hoyAR()}${suf ? '_' + suf : ''}.xlsx`, { cellDates: true });
@@ -1660,20 +1707,21 @@ function renderCcDetail(base) {
   const h = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   if (!base) { el.innerHTML = empty('Sin datos de saldos.'); return; }
   if (ccSel && !base.some(x => x.codigo === ccSel)) ccSel = null;
-  if (!ccSel) { el.innerHTML = empty('Elegí un vendedor de la tabla para ver sus clientes con saldo y el detalle de comprobantes.'); return; }
+  if (!ccSel) { el.innerHTML = empty('Elegí un vendedor de la tabla para ver sus clientes con saldo o cheques, y el detalle de comprobantes y cheques.'); return; }
   const v = base.find(x => x.codigo === ccSel);
   const col = sc(v.supervisor);
   const dF = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(2, 4) : '—';
   const header = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><span style="font-family:'Roboto Mono',monospace;font-size:0.65rem;color:var(--muted)">${v.codigo}</span><span style="font-weight:700">${h(v.nombre)}</span>${tag(v.supervisor)}</div>`;
-  const resumen = `<div style="font-family:'Roboto Mono',monospace;font-size:0.72rem;color:var(--muted)">Saldo deudor <span style="color:var(--text);font-weight:700">${fmt(v.saldo)}</span> · <span style="color:var(--danger)">${fmt(v.vencido)} vencido</span> · ${v.clientes} clientes</div>`;
-  const deudores = v.lista.filter(c => c.saldo > 0.5)
+  const resumen = `<div style="font-family:'Roboto Mono',monospace;font-size:0.72rem;color:var(--muted)">Saldo deudor <span style="color:var(--text);font-weight:700">${fmt(v.saldo)}</span> · <span style="color:var(--danger)">${fmt(v.vencido)} vencido</span> · ${v.clientes} clientes${v.cheques > 0.5 ? `<br><span style="color:#4fc3f7">${fmt(v.cheques)} en ${v.nChq} cheque${v.nChq > 1 ? 's' : ''} a acreditar</span> · pendiente de cobro <span style="color:var(--text);font-weight:700">${fmt(v.pend)}</span>` : ''}</div>`;
+  const deudores = v.lista.filter(c => c.saldo > 0.5 || c.cheques > 0.5)
     .sort((a, b) => ccOrd.dir * ((a[ccOrd.k] - b[ccOrd.k]) || (a.saldo - b.saldo)));
-  const aFavor = v.lista.filter(c => c.saldo < -0.5);
-  if (!deudores.length) { el.innerHTML = header + resumen + empty('No tiene clientes con saldo deudor.'); return; }
-  const max = Math.max(...deudores.map(c => c.saldo), 1);
+  const aFavor = v.lista.filter(c => c.saldo < -0.5 && c.cheques <= 0.5);
+  if (!deudores.length) { el.innerHTML = header + resumen + empty('No tiene clientes con saldo deudor ni cheques.'); return; }
+  const max = Math.max(...deudores.map(c => c.pend), 1);
+  const hoyIso = hoyAR();
   const ordBtn = (k, l) => `<button class="${ccOrd.k === k ? 'on' : ''}" onclick="ccSetOrd('${k}')" title="${ccOrd.k === k ? 'Invertir el orden' : 'Ordenar por ' + l.toLowerCase()}">${l}${ccOrd.k === k ? (ccOrd.dir < 0 ? ' ↓' : ' ↑') : ''}</button>`;
-  const orden = `<div class="cc-emp" style="align-items:center;margin:4px 0 6px"><span style="font-family:'Roboto Mono',monospace;font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-right:2px">Ordenar por</span>${ordBtn('saldo', 'Saldo')}${ordBtn('vencido', 'Vencido')}${ordBtn('mora', 'Días de mora')}</div>`;
-  const cab = `<div style="display:flex;justify-content:space-between;font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;padding:4px 0;border-bottom:1px solid var(--border)"><span>Cliente · tocá para ver comprobantes</span><span>Saldo / vencido</span></div>`;
+  const orden = `<div class="cc-emp" style="align-items:center;margin:4px 0 6px"><span style="font-family:'Roboto Mono',monospace;font-size:0.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;margin-right:2px">Ordenar por</span>${ordBtn('saldo', 'Saldo')}${ordBtn('vencido', 'Vencido')}${ordBtn('mora', 'Días de mora')}${v.cheques > 0.5 ? ordBtn('cheques', 'Cheques') : ''}</div>`;
+  const cab = `<div style="display:flex;justify-content:space-between;font-size:0.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;padding:4px 0;border-bottom:1px solid var(--border)"><span>Cliente · tocá para ver el detalle</span><span>Saldo / vencido${v.cheques > 0.5 ? ' / cheques' : ''}</span></div>`;
   // Color por días de mora: verde sin mora, amarillo 1 a 6 días, rojo 7 o más
   const MC = { ok: '#00d4aa', med: '#ffcc00', alta: '#ff4545' };
   const moraCol = d => d >= 7 ? MC.alta : d >= 1 ? MC.med : MC.ok;
@@ -1684,13 +1732,15 @@ function renderCcDetail(base) {
       <div style="flex:1;min-width:0;">
         <div style="font-size:0.76rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${h(c.nombre)}"><span style="font-family:'Roboto Mono',monospace;font-size:0.6rem;color:var(--muted);margin-right:5px">${c.id}</span><span style="color:${moraCol(c.mora)}">${h(c.nombre)}</span></div>
         <div style="font-family:'Roboto Mono',monospace;font-size:0.58rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${h(c.loc)}${c.loc && c.ruta ? ' · ' : ''}${h(c.ruta)}</div>
-        <div class="mbw" style="margin-top:4px;"><div class="mbbg" style="position:relative"><div class="mbf" style="width:${Math.max(3, c.saldo * 100 / max)}%;background:${moraCol(c.mora)}"></div></div></div>
+        <div class="mbw" style="margin-top:4px;"><div class="mbbg" style="position:relative"><div style="display:flex;height:100%;width:100%"><div class="mbf" style="flex:none;width:${c.saldo > 0.5 ? Math.max(2, c.saldo * 100 / max) : 0}%;background:${moraCol(c.mora)};border-radius:${c.cheques > 0.5 ? '3px 0 0 3px' : '3px'}"></div>${c.cheques > 0.5 ? `<div class="mbf" style="flex:none;width:${Math.max(2, c.cheques * 100 / max)}%;background:#4fc3f7;opacity:0.75;border-radius:${c.saldo > 0.5 ? '0 3px 3px 0' : '3px'}" title="Cheques a acreditar ${fmt(c.cheques)}"></div>` : ''}</div></div></div>
       </div>
       <div style="text-align:right;min-width:96px;">
-        <div style="font-family:'Roboto Mono',monospace;font-weight:700;color:var(--text)">${fmt(c.saldo)}</div>
-        <div style="font-family:'Roboto Mono',monospace;font-size:0.58rem;color:${moraCol(c.mora)}">${c.mora >= 1 ? fmt(c.vencido) + ' venc. · ' + c.mora + ' d' : 'sin mora'}</div>
+        <div style="font-family:'Roboto Mono',monospace;font-weight:700;color:${c.saldo < -0.5 ? 'var(--accent)' : 'var(--text)'}">${c.saldo > 0.5 || c.saldo < -0.5 ? fmt(c.saldo) : '—'}</div>
+        <div style="font-family:'Roboto Mono',monospace;font-size:0.58rem;color:${moraCol(c.mora)}">${c.mora >= 1 ? fmt(c.vencido) + ' venc. · ' + c.mora + ' d' : c.saldo > 0.5 ? 'sin mora' : 'sin saldo'}</div>
+        ${c.cheques > 0.5 ? `<div style="font-family:'Roboto Mono',monospace;font-size:0.58rem;color:#4fc3f7">+ ${fmt(c.cheques)} en cheques</div>` : ''}
       </div></summary>
-      <table class="cc-cps"><colgroup><col><col class="cf ccf"><col class="cf"><col class="cm"><col class="cs"></colgroup><thead><tr><th>Comprobante</th><th class="ccf">Fecha</th><th>Vto.</th><th class="r">Mora</th><th class="r">Saldo</th></tr></thead><tbody>${c.cps.map(x => `<tr><td title="${h(x.nro)}">${h(x.t || x.nro)}${x.t && x.nro ? ` <span style="color:var(--muted)">${h(x.nro.split(' ').pop())}</span>` : ''}</td><td class="ccf">${dF(x.f)}</td><td>${dF(x.fv)}</td><td class="r" style="color:${x.ve && x.s > 0 ? moraCol(x.d) : 'var(--muted)'}">${x.ve ? x.d + ' d' : '—'}</td><td class="r" style="color:${x.s < 0 ? 'var(--accent)' : 'var(--text)'}">${fmt(x.s)}</td></tr>`).join('')}</tbody></table>
+      ${c.cps.length ? `<table class="cc-cps"><colgroup><col><col class="cf ccf"><col class="cf"><col class="cm"><col class="cs"></colgroup><thead><tr><th>Comprobante</th><th class="ccf">Fecha</th><th>Vto.</th><th class="r">Mora</th><th class="r">Saldo</th></tr></thead><tbody>${c.cps.map(x => `<tr><td title="${h(x.nro)}">${h(x.t || x.nro)}${x.t && x.nro ? ` <span style="color:var(--muted)">${h(x.nro.split(' ').pop())}</span>` : ''}</td><td class="ccf">${dF(x.f)}</td><td>${dF(x.fv)}</td><td class="r" style="color:${x.ve && x.s > 0 ? moraCol(x.d) : 'var(--muted)'}">${x.ve ? x.d + ' d' : '—'}</td><td class="r" style="color:${x.s < 0 ? 'var(--accent)' : 'var(--text)'}">${fmt(x.s)}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${c.chq.length ? `<table class="cc-cps"><colgroup><col><col class="cf"><col class="cs"><col class="cs"></colgroup><thead><tr><th>Cheque a acreditar</th><th>Nº</th><th class="r">Acredita</th><th class="r">Importe</th></tr></thead><tbody>${c.chq.map(q => `<tr><td title="${h(q.b)}${q.o ? ' · ' + h(q.o) : ''}">${q.ec ? 'E-cheq' : 'Cheque'} <span style="color:var(--muted)">${h(q.ec ? '' : q.b)}</span></td><td>${h(q.n)}</td><td class="r" style="color:${(q.fp || '') <= hoyIso ? 'var(--warn)' : 'var(--muted)'}" title="${(q.fp || '') <= hoyIso ? 'Fecha de presentación cumplida, todavía en cartera' : 'Fecha de presentación'}">${dF(q.fp)}</td><td class="r" style="color:#4fc3f7">${fmt(q.imp)}</td></tr>`).join('')}</tbody></table>` : ''}
     </details>`).join('');
   const pie = aFavor.length ? `<div style="font-family:'Roboto Mono',monospace;font-size:0.62rem;color:var(--muted);padding:8px 0">${aFavor.length} cliente${aFavor.length > 1 ? 's' : ''} con saldo a favor (${fmt(aFavor.reduce((s, c) => s + c.saldo, 0))}), no se listan.</div>` : '';
   el.innerHTML = header + resumen + ccAgeBar(v.age, true) + orden + leyenda + cab + filas + pie;

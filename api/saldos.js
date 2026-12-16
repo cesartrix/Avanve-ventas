@@ -6,12 +6,16 @@
 //   t = tipo de comprobante, nro, f = fecha, fv = vencimiento, ve = vencido (bool), d = días de mora,
 //   imp = importe total, s = saldo, r = ruta
 // GET               -> el JSON (404 si todavía no se cargó)
+// GET ?tipo=cheques -> data/cheques_cartera.json (cheques recibidos EN CARTERA, los sube chess_sync/cheques_sync.py):
+//   { subido, archivo, fecha, chq: [ {e, c, cn, v, b, n, fi, fp, fe, imp, ec, o} ] }
+//   b = banco, n = número, fi/fp/fe = fechas de ingreso / presentación (acreditación) / emisión, ec = e-cheq, o = origen
 // POST ?pwd=...     body { archivo, fecha, cps } -> reemplaza el archivo completo
 
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin1234';
 const GITHUB_TOKEN   = process.env.GITHUB_TOKEN;
 const GITHUB_REPO    = process.env.GITHUB_REPO;
 const FILE_PATH      = 'data/saldos_ctacte.json';
+const CHEQUES_PATH   = 'data/cheques_cartera.json';   // en el mismo endpoint para no sumar otra función de Vercel
 
 export const config = { api: { bodyParser: { sizeLimit: '4mb' } } };
 
@@ -47,10 +51,11 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
-      const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${FILE_PATH}`, {
+      const cheques = req.query.tipo === 'cheques';
+      const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${cheques ? CHEQUES_PATH : FILE_PATH}`, {
         headers: { Accept: 'application/vnd.github.raw', ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}) },
       });
-      if (r.status === 404) return res.status(404).json({ error: 'Todavía no se cargaron saldos' });
+      if (r.status === 404) return res.status(404).json({ error: cheques ? 'Todavía no se cargaron cheques' : 'Todavía no se cargaron saldos' });
       if (!r.ok) return res.status(500).json({ error: 'Error GitHub: ' + r.status });
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       return res.status(200).send(await r.text());
