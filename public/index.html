@@ -516,11 +516,11 @@ tr.sup-group-sum td{
       <div class="cob-split">
       <div class="panel">
         <div class="ptitle" style="display:flex;align-items:center;flex-wrap:wrap;gap:6px"><span style="display:inline-flex;align-items:center;gap:8px"><span class="dot p"></span>Saldos en cuenta corriente <span id="cc-fecha" style="font-family:'Roboto Mono',monospace;font-size:0.62rem;font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0;margin-left:6px"></span></span><button class="cc-xls" onclick="exportCcExcel()" title="Bajar a Excel lo que se ve (con los filtros de supervisor, empresa y clientes especiales): vendedores, clientes y comprobantes">⬇ Excel</button></div>
-        <div class="ts hm"><table><thead><tr><th>Vendedor</th><th>Clientes</th><th>Saldo</th><th title="Cheques recibidos en cartera, todavía no acreditados">Cheques</th><th title="Saldo deudor + cheques a acreditar">Pend. cobro</th><th>Vencido</th><th>% venc.</th><th>Mora máx.</th></tr></thead><tbody id="tb-cc"></tbody></table></div>
+        <div class="ts hm"><table><thead><tr><th>Vendedor</th><th>Clientes</th><th>Saldo</th><th class="cc-chq-col" title="Cheques recibidos en cartera, todavía no acreditados">Cheques</th><th class="cc-chq-col" title="Saldo deudor + cheques a acreditar">Pend. cobro</th><th>Vencido</th><th>% venc.</th><th>Mora máx.</th></tr></thead><tbody id="tb-cc"></tbody></table></div>
         <div class="mc" id="mc-cc"></div>
       </div>
       <div class="panel cob-detail-panel" id="cc-detail-panel">
-        <div class="ptitle"><span class="dot o"></span>Clientes con saldo o cheques</div>
+        <div class="ptitle"><span class="dot o"></span>Clientes con saldo<span class="cc-chq-col"> o cheques</span></div>
         <div id="cc-detail"></div>
       </div>
       </div>
@@ -1430,6 +1430,14 @@ let ccSel = null, ccEmp = 'TODAS';
 // Clientes especiales (FULL 24, MILA, IMPERIO TWO): el tilde "Clientes especiales" los muestra u oculta.
 // Por defecto NO se muestran; si se tilda, se agregan. La elección queda guardada en este navegador.
 const CC_ESPECIALES = new Set([57,209,778,1073,1823,1975,2041,2133,2200,2211,2212,2213,2214,2224,2225,2226,2228,2231,2304,2375,2468,3058,3192,3565,3712,4231,4410,4758,4975,5300,22156,22157,22158,22159,22160,22161,22162,22163,22164,22165,22166,22167,22168,22169,22170,22171,22172,22173,22174,22175,22176,876,2279,2280,2281,2283,2284,2287,2289,2290,2291,2293,2667,3762,4606,4701,4848,4896,5003].map(String));
+// Cheques en cartera: tilde "Cheques". Por defecto ocultos; al tildar se suman (KPIs, columnas, panel y Excel).
+let ccConChq = false;
+try { ccConChq = localStorage.getItem('ccConChq') === '1'; } catch (_) {}
+function ccSetChq(on) {
+  ccConChq = !!on;
+  try { localStorage.setItem('ccConChq', ccConChq ? '1' : '0'); } catch (_) {}
+  renderCc();
+}
 let ccConEsp = false;
 try { ccConEsp = localStorage.getItem('ccConEsp2') === '1'; } catch (_) {}
 function ccSetEsp(on) {
@@ -1467,7 +1475,7 @@ function ccData() {
   if (!S || !Array.isArray(S.cps)) return null;
   const pasa = x => (ccEmp === 'TODAS' || (x.e || '—') === ccEmp) && (ccConEsp || !CC_ESPECIALES.has(x.c));
   const cps = S.cps.filter(pasa);
-  const chq = ((window.CHEQUES || {}).chq || []).filter(pasa);
+  const chq = ccConChq ? ((window.CHEQUES || {}).chq || []).filter(pasa) : [];
   const vend = {};
   const getV = (v, vn) => {
     const av = A.find(a => a.codigo === v);
@@ -1533,16 +1541,19 @@ function renderCc() {
   if (!D) {
     document.getElementById('kpi-cc').innerHTML = '';
     document.getElementById('cc-emp').innerHTML = '';
-    tb.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px">Todavía no se cargaron saldos. Subí el Excel de saldos de Chess desde el panel admin.</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="${ccConChq ? 8 : 6}" style="text-align:center;color:var(--muted);padding:24px">Todavía no se cargaron saldos. Subí el Excel de saldos de Chess desde el panel admin.</td></tr>`;
     document.getElementById('mc-cc').innerHTML = '';
     renderCcDetail(null);
     return;
   }
+  const chqS = ((window.CHEQUES || {}).chq || []).filter(x => (ccEmp === 'TODAS' || (x.e || '—') === ccEmp) && (ccConEsp || !CC_ESPECIALES.has(x.c))).reduce((a, x) => a + x.imp, 0);
+  document.querySelectorAll('#pg-ctacte .cc-chq-col').forEach(th => { th.style.display = ccConChq ? '' : 'none'; });
   const espS = S.cps.filter(x => CC_ESPECIALES.has(x.c) && (ccEmp === 'TODAS' || (x.e || '—') === ccEmp)).reduce((a, x) => a + x.s, 0)
     + ((window.CHEQUES || {}).chq || []).filter(x => CC_ESPECIALES.has(x.c) && (ccEmp === 'TODAS' || (x.e || '—') === ccEmp)).reduce((a, x) => a + x.imp, 0);
   document.getElementById('cc-emp').innerHTML = (D.empresas.length > 1
     ? ['TODAS', ...D.empresas].map(e => `<button class="${ccEmp === e ? 'on' : ''}" onclick="ccSetEmp('${e.replace(/'/g, "\\'")}')">${e === 'TODAS' ? 'Todas las empresas' : e}</button>`).join('')
-    : '') + `<label class="cc-esp${ccConEsp ? ' on' : ''}" title="FULL 24, MILA e IMPERIO TWO (${CC_ESPECIALES.size} códigos de cliente) · saldo ${fmt(espS)}"><input type="checkbox" ${ccConEsp ? 'checked' : ''} onchange="ccSetEsp(this.checked)">Clientes especiales <span>${fmtS(espS)}</span></label>`;
+    : '') + `<label class="cc-esp${ccConEsp ? ' on' : ''}" title="FULL 24, MILA e IMPERIO TWO (${CC_ESPECIALES.size} códigos de cliente) · saldo ${fmt(espS)}"><input type="checkbox" ${ccConEsp ? 'checked' : ''} onchange="ccSetEsp(this.checked)">Clientes especiales <span>${fmtS(espS)}</span></label>`
+    + `<label class="cc-esp${ccConChq ? ' on' : ''}" style="margin-left:0" title="Cheques recibidos en cartera, todavía no acreditados${chqS ? ' · ' + fmt(chqS) : ''}"><input type="checkbox" ${ccConChq ? 'checked' : ''} onchange="ccSetChq(this.checked)">Cheques <span>${window.CHEQUES ? fmtS(chqS) : 'sin datos'}</span></label>`;
   const base = D.rows;
   const tot = base.reduce((s, x) => s + x.saldo, 0);
   const venc = base.reduce((s, x) => s + x.vencido, 0);
@@ -1558,8 +1569,8 @@ function renderCc() {
   const dias = S.fecha ? Math.round((new Date(hoyAR() + 'T12:00:00') - new Date(S.fecha + 'T12:00:00')) / 864e5) : null;
   document.getElementById('kpi-cc').innerHTML =
     `<div class="kpi"><div class="kl">Saldo deudor</div><div class="kv kv-big">${fmt(tot)}</div><div class="ks">${fechaTxt ? 'al ' + fechaTxt : ''}${dias > 1 ? ` <span style="color:var(--warn)">· hace ${dias} días</span>` : ''}</div></div>` +
-    `<div class="kpi g"><div class="kl">Cheques a acreditar</div><div class="kv kv-big">${CH ? fmt(chT) : '—'}</div><div class="ks" title="Cheques recibidos en cartera, todavía no acreditados">${CH ? `${nChT} cheques · ${fmtS(chProx)} en 7 días${chFecha ? ' · al ' + chFecha : ''}` : 'sin datos de cheques'}</div></div>` +
-    `<div class="kpi"><div class="kl">Pendiente de cobro</div><div class="kv kv-big">${fmt(tot + chT)}</div><div class="ks">saldo + cheques</div></div>` +
+    (ccConChq ? `<div class="kpi g"><div class="kl">Cheques a acreditar</div><div class="kv kv-big">${CH ? fmt(chT) : '—'}</div><div class="ks" title="Cheques recibidos en cartera, todavía no acreditados">${CH ? `${nChT} cheques · ${fmtS(chProx)} en 7 días${chFecha ? ' · al ' + chFecha : ''}` : 'sin datos de cheques'}</div></div>` +
+    `<div class="kpi"><div class="kl">Pendiente de cobro</div><div class="kv kv-big">${fmt(tot + chT)}</div><div class="ks">saldo + cheques</div></div>` : '') +
     `<div class="kpi o"><div class="kl">Vencido</div><div class="kv kv-big" style="color:var(--danger)">${fmt(venc)}</div><div class="ks">${tot > 0 ? (venc / tot * 100).toFixed(1) : '0.0'}% del saldo</div></div>` +
     `<div class="kpi p"><div class="kl">Clientes con saldo</div><div class="kv">${cliSet.size}</div><div class="ks">deudores</div></div>` +
     `<div class="kpi y"><div class="kl">Más de 90 días</div><div class="kv kv-big">${fmt(age.a4)}</div><div class="ks" title="Clientes con saldo a favor (créditos y anticipos sin aplicar): ${fmt(aFav)}">a favor ${fmtS(-aFav)} · ${subido ? 'subido ' + subido.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) + ' ' + subido.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''}</div></div>`;
@@ -1571,7 +1582,7 @@ function renderCc() {
     if (!group.length) return;
     const col = sc(sup);
     const gS = group.reduce((s, x) => s + x.saldo, 0), gV = group.reduce((s, x) => s + x.vencido, 0), gC = group.reduce((s, x) => s + x.cheques, 0);
-    rows += `<tr class="sup-group-hdr"><td colspan="8" style="color:${col};border-bottom-color:${col}">
+    rows += `<tr class="sup-group-hdr"><td colspan="${ccConChq ? 8 : 6}" style="color:${col};border-bottom-color:${col}">
       <span style="display:inline-flex;align-items:center;gap:8px;">
         <span style="width:8px;height:8px;border-radius:50%;background:${col};display:inline-block"></span>${sl(sup)}
         <span style="font-family:'Roboto Mono',monospace;font-size:0.6rem;font-weight:400;color:var(--muted)">${group.length} vendedores</span>
@@ -1582,20 +1593,20 @@ function renderCc() {
       const pv = x.saldo > 0 ? x.vencido / x.saldo * 100 : 0;
       const vSel = ccSel === x.codigo ? ' sel' : '';
       const sCol = x.saldo < 0 ? 'color:var(--accent)' : 'color:var(--text);font-weight:700';
-      rows += `<tr class="hst-vendor-row cob-click${vSel}" onclick="selectCc('${x.codigo}')" title="Ver clientes con saldo"><td class="nc"><span style="color:var(--muted);font-size:0.62rem;margin-right:4px">${x.codigo}</span>${x.nombre}</td><td>${x.clientes}</td><td style="${sCol}">${fmt(x.saldo)}</td><td style="color:${x.cheques > 0.5 ? '#4fc3f7' : 'var(--muted)'}" title="${x.nChq} cheques">${x.cheques > 0.5 ? fmt(x.cheques) : '—'}</td><td style="color:var(--text);font-weight:700">${fmt(x.pend)}</td><td style="color:${x.vencido > 0.5 ? 'var(--danger)' : 'var(--muted)'}">${fmt(x.vencido)}</td><td style="color:${pv >= 50 ? 'var(--danger)' : pv >= 25 ? 'var(--warn)' : 'var(--muted)'}">${pv.toFixed(0)}%</td><td style="color:${moraCol(x.mora)}">${x.mora ? x.mora + ' d' : '—'}</td></tr>`;
+      rows += `<tr class="hst-vendor-row cob-click${vSel}" onclick="selectCc('${x.codigo}')" title="Ver clientes con saldo"><td class="nc"><span style="color:var(--muted);font-size:0.62rem;margin-right:4px">${x.codigo}</span>${x.nombre}</td><td>${x.clientes}</td><td style="${sCol}">${fmt(x.saldo)}</td>${ccConChq ? `<td style="color:${x.cheques > 0.5 ? '#4fc3f7' : 'var(--muted)'}" title="${x.nChq} cheques">${x.cheques > 0.5 ? fmt(x.cheques) : '—'}</td><td style="color:var(--text);font-weight:700">${fmt(x.pend)}</td>` : ''}<td style="color:${x.vencido > 0.5 ? 'var(--danger)' : 'var(--muted)'}">${fmt(x.vencido)}</td><td style="color:${pv >= 50 ? 'var(--danger)' : pv >= 25 ? 'var(--warn)' : 'var(--muted)'}">${pv.toFixed(0)}%</td><td style="color:${moraCol(x.mora)}">${x.mora ? x.mora + ' d' : '—'}</td></tr>`;
       mcRows += `<div class="mcard cob-click${vSel}" onclick="selectCc('${x.codigo}')" style="border-left:3px solid ${col}"><div class="mcnm"><span style="color:var(--muted);font-size:0.62rem;margin-right:4px">${x.codigo}</span>${x.nombre}</div><div class="mcr"><span>Saldo</span><span style="${sCol}">${fmt(x.saldo)}</span></div>${x.cheques > 0.5 ? `<div class="mcr"><span>Cheques · pend. cobro</span><span><span style="color:#4fc3f7">${fmtS(x.cheques)}</span> · ${fmt(x.pend)}</span></div>` : ''}<div class="mcr"><span>Vencido</span><span style="color:${x.vencido > 0.5 ? 'var(--danger)' : 'var(--muted)'}">${fmt(x.vencido)} · ${pv.toFixed(0)}%</span></div><div class="mcr"><span>Clientes · mora máx.</span><span>${x.clientes} · <span style="color:${moraCol(x.mora)}">${x.mora ? x.mora + ' d' : '—'}</span></span></div></div>`;
     });
     rows += `<tr class="sup-group-sum" style="font-weight:700;background:#1a1d28">
       <td style="color:#ffffff;font-weight:800">${sl(sup)}</td>
       <td style="color:#ffffff">${group.reduce((s, x) => s + x.clientes, 0)}</td>
       <td style="color:#ffffff">${fmt(gS)}</td>
-      <td style="color:#4fc3f7">${gC > 0.5 ? fmt(gC) : '—'}</td>
-      <td style="color:#ffffff">${fmt(gS + gC)}</td>
+      ${ccConChq ? `<td style="color:#4fc3f7">${gC > 0.5 ? fmt(gC) : '—'}</td>
+      <td style="color:#ffffff">${fmt(gS + gC)}</td>` : ''}
       <td style="color:var(--danger)">${fmt(gV)}</td>
       <td style="color:var(--accent)">${gS > 0 ? (gV / gS * 100).toFixed(0) : '0'}%</td>
       <td style="color:#ffffff">${Math.max(0, ...group.map(x => x.mora)) || '—'}${group.some(x => x.mora) ? ' d' : ''}</td></tr>`;
   });
-  tb.innerHTML = rows || `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px">Sin saldos para este filtro.</td></tr>`;
+  tb.innerHTML = rows || `<tr><td colspan="${ccConChq ? 8 : 6}" style="text-align:center;color:var(--muted);padding:24px">Sin saldos para este filtro.</td></tr>`;
   document.getElementById('mc-cc').innerHTML = mcRows;
   renderCcDetail(base);
 }
@@ -1673,31 +1684,41 @@ function exportCcExcel() {
     ['Saldo deudor', r2(D.rows.reduce((s, x) => s + x.saldo, 0))],
     ['Vencido', r2(D.rows.reduce((s, x) => s + x.vencido, 0))],
     ['Saldo a favor', r2(D.rows.reduce((s, x) => s + x.aFavor, 0))],
-    ['Cheques a acreditar', r2(D.rows.reduce((s, x) => s + x.cheques, 0))],
-    ['Pendiente de cobro', r2(D.rows.reduce((s, x) => s + x.pend, 0))],
-    ['Cheques al', fecha((window.CHEQUES || {}).fecha)],
+    ...(ccConChq ? [
+      ['Cheques a acreditar', r2(D.rows.reduce((s, x) => s + x.cheques, 0))],
+      ['Pendiente de cobro', r2(D.rows.reduce((s, x) => s + x.pend, 0))],
+      ['Cheques al', fecha((window.CHEQUES || {}).fecha)]] : [['Cheques', 'No incluidos (tilde "Cheques" apagado)']]),
     [],
     ['Notas'],
     ['Saldo deudor: suma de los clientes con saldo positivo. Los clientes con saldo a favor se informan aparte.'],
     ['Vencido de un cliente: comprobantes vencidos menos sus créditos/anticipos (se descuentan primero de lo vencido).'],
     ['Supervisor: el del tablero según el código de vendedor ("Sin sup." = sin vendedor o vendedor fuera del tablero).'],
     ['Antigüedad (hoja Vendedores): comprobantes con saldo positivo de clientes deudores, por días de mora.'],
-    ['Cheques a acreditar: cheques recibidos EN CARTERA (todavía no acreditados). Pendiente de cobro = saldo deudor + cheques.'],
-    ['Vendedor de un cheque: el de los comprobantes del cliente en cta cte; si no tiene, el de su ruta vigente.'],
+    ...(ccConChq ? [
+      ['Cheques a acreditar: cheques recibidos EN CARTERA (todavía no acreditados). Pendiente de cobro = saldo deudor + cheques.'],
+      ['Vendedor de un cheque: el de los comprobantes del cliente en cta cte; si no tiene, el de su ruta vigente.']] : []),
   ];
   const wsI = XLSX.utils.aoa_to_sheet(filtros, { cellDates: true });
   ['B2'].forEach(a => { if (wsI[a]) wsI[a].z = 'dd/mm/yyyy'; });
   ['B3', 'B4'].forEach(a => { if (wsI[a]) wsI[a].z = 'dd/mm/yyyy hh:mm'; });
-  ['B9', 'B10', 'B11', 'B12', 'B13'].forEach(a => { if (wsI[a]) wsI[a].z = '#,##0.00'; });
-  if (wsI.B14) wsI.B14.z = 'dd/mm/yyyy';
+  ['B9', 'B10', 'B11'].concat(ccConChq ? ['B12', 'B13'] : []).forEach(a => { if (wsI[a]) wsI[a].z = '#,##0.00'; });
+  if (ccConChq && wsI.B14) wsI.B14.z = 'dd/mm/yyyy';
+  // Sin el tilde "Cheques": sacar las columnas de cheques (Vendedores 5-6, Clientes 9-10 y 14)
+  const sinCols = (aoa, idx) => aoa.forEach((r, i) => { aoa[i] = r.filter((_, j) => !idx.includes(j)); });
+  if (!ccConChq) { sinCols(vend, [5, 6]); sinCols(cli, [9, 10, 14]); }
   wsI['!cols'] = [{ wch: 22 }, { wch: 40 }];
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, hoja(vend, [4, 5, 6, 7, 10, 11, 12, 13, 14, 15], [8], [], [16, 8, 28, 10, 16, 16, 16, 16, 10, 10, 15, 15, 15, 15, 15, 15]), 'Vendedores');
-  XLSX.utils.book_append_sheet(wb, hoja(cli, [8, 9, 10, 11], [], [], [16, 8, 26, 9, 36, 18, 22, 9, 15, 15, 15, 15, 10, 8, 8, 13]), 'Clientes');
+  if (ccConChq) {
+    XLSX.utils.book_append_sheet(wb, hoja(vend, [4, 5, 6, 7, 10, 11, 12, 13, 14, 15], [8], [], [16, 8, 28, 10, 16, 16, 16, 16, 10, 10, 15, 15, 15, 15, 15, 15]), 'Vendedores');
+    XLSX.utils.book_append_sheet(wb, hoja(cli, [8, 9, 10, 11], [], [], [16, 8, 26, 9, 36, 18, 22, 9, 15, 15, 15, 15, 10, 8, 8, 13]), 'Clientes');
+  } else {
+    XLSX.utils.book_append_sheet(wb, hoja(vend, [4, 5, 8, 9, 10, 11, 12, 13], [6], [], [16, 8, 28, 10, 16, 16, 10, 10, 15, 15, 15, 15, 15, 15]), 'Vendedores');
+    XLSX.utils.book_append_sheet(wb, hoja(cli, [8, 9], [], [], [16, 8, 26, 9, 36, 18, 22, 9, 15, 15, 10, 8, 13]), 'Clientes');
+  }
   XLSX.utils.book_append_sheet(wb, hoja(cps, [16, 17], [], [11, 12], [16, 8, 26, 22, 9, 36, 18, 22, 9, 26, 22, 11, 11, 8, 8, 16, 15, 15]), 'Comprobantes');
   if (chs.length > 1) XLSX.utils.book_append_sheet(wb, hoja(chs, [14], [], [10, 11, 12], [16, 8, 26, 22, 9, 36, 9, 24, 8, 12, 11, 11, 11, 9, 15, 26]), 'Cheques');
   XLSX.utils.book_append_sheet(wb, wsI, 'Info');
-  const suf = [cur === 'TODOS' ? '' : sl(cur), ccEmp === 'TODAS' ? '' : ccEmp, ccConEsp ? 'con_especiales' : ''].filter(Boolean).join('_').replace(/[^\wÁÉÍÓÚÑáéíóúñ-]+/g, '_');
+  const suf = [cur === 'TODOS' ? '' : sl(cur), ccEmp === 'TODAS' ? '' : ccEmp, ccConEsp ? 'con_especiales' : '', ccConChq ? 'con_cheques' : ''].filter(Boolean).join('_').replace(/[^\wÁÉÍÓÚÑáéíóúñ-]+/g, '_');
   XLSX.writeFile(wb, `CtaCte_${S.fecha || hoyAR()}${suf ? '_' + suf : ''}.xlsx`, { cellDates: true });
 }
 function renderCcDetail(base) {
@@ -1707,7 +1728,7 @@ function renderCcDetail(base) {
   const h = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   if (!base) { el.innerHTML = empty('Sin datos de saldos.'); return; }
   if (ccSel && !base.some(x => x.codigo === ccSel)) ccSel = null;
-  if (!ccSel) { el.innerHTML = empty('Elegí un vendedor de la tabla para ver sus clientes con saldo o cheques, y el detalle de comprobantes y cheques.'); return; }
+  if (!ccSel) { el.innerHTML = empty(ccConChq ? 'Elegí un vendedor de la tabla para ver sus clientes con saldo o cheques, y el detalle de comprobantes y cheques.' : 'Elegí un vendedor de la tabla para ver sus clientes con saldo y el detalle de comprobantes.'); return; }
   const v = base.find(x => x.codigo === ccSel);
   const col = sc(v.supervisor);
   const dF = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(2, 4) : '—';
