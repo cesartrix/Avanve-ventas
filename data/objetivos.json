@@ -889,7 +889,7 @@
   "general": 1942909830.099849
  },
  "2026-12": {
-  "subido": "2026-12-02T14:31:43.145Z",
+  "subido": "2026-12-22T15:12:30.461Z",
   "archivo": "Objetivos Diciembre y horas.xlsx",
   "vendedores": [
    {
@@ -1143,187 +1143,192 @@
    {
     "codigo": "2",
     "nombre": "OJEDA NORBERTO",
-    "horas": 5.2732
+    "horas": 5.2328
    },
    {
     "codigo": "3",
     "nombre": "VIDAL NAHUEL",
-    "horas": 6.6998
+    "horas": 6.5778
    },
    {
     "codigo": "18",
     "nombre": "HERRERA PABLO",
-    "horas": 6.3556
+    "horas": 6.567
    },
    {
     "codigo": "21",
     "nombre": "CATAN MATIAS",
-    "horas": 6.3005
+    "horas": 6.4849
    },
    {
     "codigo": "23",
     "nombre": "DELGADO JOSÉ",
-    "horas": 5.9535
+    "horas": 6.1047
    },
    {
     "codigo": "31",
     "nombre": "RENZO RAMOS",
-    "horas": 6.4896
+    "horas": 6.3573
    },
    {
     "codigo": "44",
     "nombre": "MONGES CESAR LUIS",
-    "horas": 5.9665
+    "horas": 5.9924
    },
    {
     "codigo": "54",
     "nombre": "BARTSCHAT EMILIANO NAHUEL",
-    "horas": 6.1614
+    "horas": 5.814
    },
    {
     "codigo": "56",
     "nombre": "JUAN ANDRES SANCHEZ",
-    "horas": 2.8168
+    "horas": 2.6186
    },
    {
     "codigo": "4",
     "nombre": "TUR SPRINGER FERNANDO",
-    "horas": 6.5005
+    "horas": 6.4423
    },
    {
     "codigo": "5",
     "nombre": "SCHELOVER RAUL",
-    "horas": 7.173
+    "horas": 6.9667
    },
    {
     "codigo": "8",
     "nombre": "PARRA MAXIMILIANO",
-    "horas": 6.3563
+    "horas": 6.2442
    },
    {
     "codigo": "11",
     "nombre": "SANCHEZ RICARDO",
-    "horas": 7.2603
+    "horas": 7.0355
    },
    {
     "codigo": "12",
     "nombre": "GUTIERREZ MARCOS DAVID",
-    "horas": 6.2322
+    "horas": 6.4396
    },
    {
     "codigo": "16",
     "nombre": "GOMEZ MATÍAS",
-    "horas": 6.1336
+    "horas": 6.2748
    },
    {
     "codigo": "19",
     "nombre": "GONZALEZ MARCELO",
-    "horas": 6.2716
+    "horas": 6.1601
    },
    {
     "codigo": "20",
     "nombre": "FLORES JAVIER",
-    "horas": 6.6662
+    "horas": 6.3266
    },
    {
     "codigo": "49",
     "nombre": "ESCOBAR RAÚL",
-    "horas": 6.414
+    "horas": 6.2627
    },
    {
     "codigo": "1",
     "nombre": "VERA ERNESTO",
-    "horas": 7.1736
+    "horas": 7.0027
    },
    {
     "codigo": "9",
     "nombre": "ESTIGARRIBIA DAVID",
-    "horas": 5.8689
+    "horas": 5.8467
    },
    {
     "codigo": "10",
     "nombre": "BRITEZ EMMANUEL",
-    "horas": 6.0131
+    "horas": 5.8914
    },
    {
     "codigo": "24",
     "nombre": "AZULA NICOLAS",
-    "horas": 6.0643
+    "horas": 5.5454
    },
    {
     "codigo": "27",
     "nombre": "GOMEZ ADRIÁN",
-    "horas": 5.8336
+    "horas": 5.5541
    },
    {
     "codigo": "28",
     "nombre": "GOMEZ PABLO",
-    "horas": 5.7441
+    "horas": 5.7241
    },
    {
     "codigo": "33",
     "nombre": "ESQUIVEL NICOLAS",
-    "horas": 5.3771
+    "horas": 5.9613
    },
    {
     "codigo": "36",
     "nombre": "IBARROLA JORGE",
-    "horas": 6.327
+    "horas": 6.0936
    },
    {
     "codigo": "37",
     "nombre": "SALAJ EMILIO",
-    "horas": 5.6357
+    "horas": 6.4994
    },
    {
     "codigo": "40",
     "nombre": "SOLIS EMMANUEL",
-    "horas": 4.8034
+    "horas": 4.9261
    },
    {
     "codigo": "52",
     "nombre": "RAVAROTTO EMANUEL",
-    "horas": 4.7092
+    "horas": 5.0059
    },
    {
     "codigo": "53",
     "nombre": "SANDOVAL RODRIGO",
-    "horas": 4.6228
+    "horas": 4.695
    },
    {
     "codigo": "15",
     "nombre": "GALARZA GERARDO",
-    "horas": 4.3241
+    "horas": 3.8142
    },
    {
     "codigo": "22",
     "nombre": "ALMIRON NICOLAS",
-    "horas": 5.123
+    "horas": 5.5089
    },
    {
     "codigo": "7",
     "nombre": "VALLEJOS EDUARDO",
-    "horas": 3.1642
+    "horas": 2.3269
    },
    {
     "codigo": "32",
     "nombre": "CABRAL GONZALO",
-    "horas": 3.8522
+    "horas": 3.6662
    },
    {
     "codigo": "57",
     "nombre": "FEDERRATH MARTIN",
-    "horas": 4.3155
+    "horas": 4.1079
+   },
+   {
+    "codigo": "58",
+    "nombre": "BLADIMIR LEZCANO",
+    "horas": 2.2181
    },
    {
     "codigo": "59",
     "nombre": "LEIVA SILVIO",
-    "horas": 1.2499
+    "horas": 1.5417
    },
    {
     "codigo": "60",
     "nombre": "SILVA ADRIAN",
-    "horas": 3.2324
+    "horas": 3.2825
    }
   ],
   "subtotales": {
