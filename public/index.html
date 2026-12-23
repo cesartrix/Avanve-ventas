@@ -1455,11 +1455,19 @@ const efiBar = (ventas, vis, col) => {
   const aviso = ventas > vis ? ' title="Tiene más ventas que visitas registradas (ventas sin visita)"' : '';
   return `<div class="mbw"${aviso}><div class="mbbg"><div class="mbf" style="width:${vis > 0 ? Math.min(ventas / vis * 100, 100) : 0}%;background:${col}"></div></div><span style="font-weight:700">${efiPct(ventas, vis)}</span></div>`;
 };
+// Días cerrados = días del reporte que además son días de trabajo en el panel admin (los feriados no cuentan).
+// Si el mes no está configurado en el admin, se usan todos los días del reporte.
+function efiDias() {
+  const E = window.EFICACIA, cfg = (window.DIAS_CFG || {})[E.desde.slice(0, 7)];
+  const d = cfg && cfg.length ? E.dias.filter(x => cfg.includes(x)) : [];
+  return d.length ? d : E.dias;
+}
 function efiRows() {
+  const dias = efiDias();
   const info = {};
   A.forEach(x => { info[x.codigo] = x; });
   return filt(Object.entries(window.EFICACIA.vend).map(([cod, v]) => {
-    const d = Object.values(v.d), x = info[cod];
+    const d = dias.map(f => v.d[f]).filter(Boolean), x = info[cod];
     return { codigo: cod, nombre: x ? x.nombre : v.n, supervisor: x ? x.supervisor : 'SIN SUPERVISOR',
              vis: d.reduce((s, y) => s + y[0], 0), ventas: d.reduce((s, y) => s + y[1], 0) };
   }));
@@ -1469,7 +1477,8 @@ function renderEfi() {
   const tb = document.getElementById('tb-efi');
   if (!tb) return;
   const E = window.EFICACIA, dm = { day: '2-digit', month: '2-digit' };
-  document.getElementById('efi-fecha').textContent = E ? `· ${efiDia(E.desde, dm)} al ${efiDia(E.hasta, dm)}` : '';
+  const dias = E ? efiDias() : [], rango = E ? `${efiDia(dias[0], dm)} al ${efiDia(dias[dias.length - 1], dm)}` : '';
+  document.getElementById('efi-fecha').textContent = E ? '· ' + rango : '';
   if (!E) {
     document.getElementById('kpi-efi').innerHTML = '';
     document.getElementById('mc-efi').innerHTML = '';
@@ -1483,7 +1492,7 @@ function renderEfi() {
     `<div class="kpi"><div class="kl">Eficacia</div><div class="kv">${efiPct(tVen, tVis)}</div><div class="ks">ventas / visitados</div></div>` +
     `<div class="kpi o"><div class="kl">Visitados</div><div class="kv">${tVis.toLocaleString('es-AR')}</div><div class="ks">clientes visitados</div></div>` +
     `<div class="kpi p"><div class="kl">Ventas</div><div class="kv">${tVen.toLocaleString('es-AR')}</div><div class="ks">1 venta cada ${efiXv(tVen, tVis)} visitas</div></div>` +
-    `<div class="kpi y"><div class="kl">Días cerrados</div><div class="kv">${E.dias.length}</div><div class="ks">${efiDia(E.desde, dm)} al ${efiDia(E.hasta, dm)}</div></div>`;
+    `<div class="kpi y"><div class="kl">Días cerrados</div><div class="kv">${dias.length}</div><div class="ks">trabajados, ${rango}</div></div>`;
   let rows = '', mcRows = '';
   const ef = x => x.vis > 0 ? x.ventas / x.vis : -1;
   (cur === 'TODOS' ? [...SUPS] : [cur]).forEach(sup => {
@@ -1540,7 +1549,7 @@ function renderEfiDetail() {
   const tVis = grupo.reduce((s, x) => s + x.vis, 0), tVen = grupo.reduce((s, x) => s + x.ventas, 0);
   const titulo = v ? `<span style="font-family:'Roboto Mono',monospace;font-size:0.65rem;color:var(--muted)">${v.codigo}</span><span style="font-weight:700">${v.nombre}</span>${tag(v.supervisor)}`
                    : `<span style="font-weight:700">${cur === 'TODOS' ? 'Todos los vendedores' : sl(cur)}</span><span style="font-size:0.65rem;color:var(--muted)">Tocá un vendedor para ver el suyo</span>`;
-  const filas = E.dias.map(d => {
+  const filas = efiDias().map(d => {
     let vis = 0, ven = 0;
     grupo.forEach(x => { const y = E.vend[x.codigo].d[d]; if (y) { vis += y[0]; ven += y[1]; } });
     return `<tr><td class="nc">${efiDia(d, { weekday: 'short', day: '2-digit', month: '2-digit' })}</td><td>${vis}</td><td>${ven}</td><td>${efiBar(ven, vis, col)}</td></tr>`;
@@ -3335,7 +3344,7 @@ async function autoLoadFromServer() {
   } catch (err) { showErr(err.message); return; }
   loadLegacyExcel();
   loadSaldos().then(renderCc);
-  loadEficacia().then(renderEfi);
+  Promise.all([window.DIAS_PROMISE, loadEficacia()]).then(renderEfi);
 }
 
 // Histórico mensual y artículos disponibles: del último Excel completo, en segundo plano.
