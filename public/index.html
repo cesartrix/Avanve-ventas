@@ -288,6 +288,7 @@ tbody td{padding:8px 9px;white-space:nowrap;font-family:'Roboto Mono',monospace;
 .horas-card-sub{font-size:0.65rem;color:var(--muted);margin-bottom:12px;}
 .horas-chart-wrap{position:relative;height:320px;}
 .hr-filtros{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 12px;}
+.hr-filtros .hr-xls{background:rgba(0,212,170,0.08);border:1px solid var(--accent);color:var(--accent);border-radius:8px;padding:8px 13px;font-family:'Roboto',sans-serif;font-size:0.75rem;font-weight:600;cursor:pointer;}
 .hr-filtros label{display:flex;align-items:center;gap:7px;font-size:0.72rem;color:var(--muted);max-width:100%;}
 .hr-filtros select{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-family:'Roboto',sans-serif;font-size:0.8rem;min-width:0;max-width:100%;}
 .hst-vendor-row:hover{background:var(--bg);}
@@ -461,6 +462,7 @@ tr.sup-group-sum td{
       <div id="hr-detalle" style="display:none">
       <div class="hr-filtros">
         <label>Día <select id="hr-dia" onchange="hrDia=this.value;renderHoras()"></select></label>
+        <button class="hr-xls" onclick="exportHorasExcel()" title="Marcaciones de todos los días del mes (respeta el filtro de supervisor)">⬇ Exportar Excel</button>
       </div>
       <div class="kstrip" id="kpi-hr"></div>
       <div class="cob-split">
@@ -3000,6 +3002,61 @@ function renderHoras() {
     <div style="font-family:'Roboto Mono',monospace;font-size:0.72rem;color:var(--muted);margin-bottom:10px"><span style="color:var(--text);font-weight:700">${hrTxt(v.prom)}</span> de promedio en ${v.n} días, sin sábados</div>
     <div style="font-size:0.72rem;font-weight:700;margin-bottom:7px">${largo[0].toUpperCase() + largo.slice(1)}</div>
     ${hrClientes(v.d)}`;
+}
+// Excel con las marcaciones de todos los días del mes. Hojas: Marcaciones (una fila por vendedor y día), Promedios e Info.
+function exportHorasExcel() {
+  const M = hrMes();
+  if (!M || typeof XLSX === 'undefined') { alert('No hay horas en ruta cargadas para exportar.'); return; }
+  const info = {}, dias = hrDias(M);
+  A.forEach(x => { info[x.codigo] = x; });
+  const orden = cur === 'TODOS' ? [...SUPS] : [cur];
+  const vens = filt(Object.entries(M.vend).filter(([, v]) => Object.keys(v.d).length).map(([cod, v]) => {
+    const x = info[cod];
+    return { codigo: cod, nombre: x ? x.nombre : v.n, supervisor: x ? x.supervisor : 'SIN SUPERVISOR', d: v.d };
+  })).sort((a, b) => (orden.indexOf(a.supervisor) - orden.indexOf(b.supervisor)) || a.nombre.localeCompare(b.nombre));
+  if (!vens.length) { alert('No hay vendedores con marcaciones para este filtro.'); return; }
+  const serie = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5 + 25569; };
+  const hora = t => t == null ? null : t / 86400;                    // hora real de Excel
+  const tramo = (x, i) => x && x[i] != null ? (x[i + 1] - x[i]) / 86400 : null;
+  const cli = (x, i) => { const c = x && x[i + 4], m = c && c.match(/^(\d+) - (.*)$/); return m ? [+m[1], m[2]] : [null, c || null]; };
+  const marc = [['Supervisor', 'Cód. vendedor', 'Vendedor', 'Fecha', 'Día',
+    'Mañana: primera', 'Cód. cliente', 'Primer cliente mañana', 'Mañana: última', 'Cód. cliente', 'Último cliente mañana', 'Horas mañana',
+    'Tarde: primera', 'Cód. cliente', 'Primer cliente tarde', 'Tarde: última', 'Cód. cliente', 'Último cliente tarde', 'Horas tarde',
+    'Horas del día', 'Cuenta en el promedio']];
+  const prom = [['Supervisor', 'Cód. vendedor', 'Vendedor', 'Promedio (sin sábados)', 'Días en el promedio', 'Días trabajados sin visitas (sin sábados)']];
+  vens.forEach(v => {
+    const sup = sl(v.supervisor), p = hrPromedio(M, v.codigo);
+    prom.push([sup, +v.codigo, v.nombre, p.prom == null ? null : p.prom / 24, p.n, dias.filter(d => !hrSabado(d) && !v.d[d]).length]);
+    dias.forEach(d => {
+      const x = v.d[d], h = hrHoras(x);
+      marc.push([sup, +v.codigo, v.nombre, serie(d), new Date(d + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long' }),
+        hora(x && x[0]), ...cli(x, 0), hora(x && x[1]), ...cli(x, 1), tramo(x, 0),
+        hora(x && x[2]), ...cli(x, 2), hora(x && x[3]), ...cli(x, 3), tramo(x, 2),
+        h == null ? null : h / 24, !x ? 'NO (sin visitas)' : hrSabado(d) ? 'NO (sábado)' : 'SI']);
+    });
+  });
+  const hoja = (aoa, fmts, widths) => {
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    for (let R = 1; R < aoa.length; R++) Object.entries(fmts).forEach(([C, z]) => { const c = ws[XLSX.utils.encode_cell({ r: R, c: +C })]; if (c && c.t === 'n') c.z = z; });
+    ws['!autofilter'] = { ref: ws['!ref'] };
+    ws['!cols'] = widths.map(w => ({ wch: w }));
+    return ws;
+  };
+  const wb = XLSX.utils.book_new(), H = 'hh:mm:ss', T = '[h]:mm';
+  XLSX.utils.book_append_sheet(wb, hoja(marc, { 3: 'dd/mm/yyyy', 5: H, 8: H, 11: T, 12: H, 15: H, 18: T, 19: T },
+    [20, 13, 28, 11, 11, 16, 11, 32, 15, 11, 32, 13, 15, 11, 32, 14, 11, 32, 12, 13, 21]), 'Marcaciones');
+  XLSX.utils.book_append_sheet(wb, hoja(prom, { 3: T }, [20, 13, 28, 23, 19, 40]), 'Promedios');
+  const wsI = XLSX.utils.aoa_to_sheet([
+    ['Horas en ruta'], ['Desde', serie(dias[0])], ['Hasta', serie(dias[dias.length - 1])], ['Días trabajados', dias.length],
+    ['Supervisor', cur === 'TODOS' ? 'Todos' : sl(cur)], [], ['Notas'],
+    ['Mañana: primera marca desde las 8:00 y última antes de las 15:00. Tarde: primera desde las 17:00 y última antes de las 20:00.'],
+    ['La marca es la hora de la venta o del motivo de no compra (portal Nextbyn).'],
+    ['Horas del día = mañana + tarde. Las marcas fuera de esos horarios no cuentan.'],
+    ['Solo días de trabajo del panel admin. El promedio no cuenta sábados ni días sin visitas.']]);
+  ['B2', 'B3'].forEach(a => { wsI[a].z = 'dd/mm/yyyy'; });
+  wsI['!cols'] = [{ wch: 18 }, { wch: 22 }];
+  XLSX.utils.book_append_sheet(wb, wsI, 'Info');
+  XLSX.writeFile(wb, `Horas_en_ruta_${M.desde.slice(0, 7)}${cur === 'TODOS' ? '' : '_' + sl(cur).normalize('NFD').replace(/[^\w ]/g, '').replace(/ /g, '_')}.xlsx`);
 }
 function selectHr(cod) {
   hrSel = hrSel === cod ? null : cod;
