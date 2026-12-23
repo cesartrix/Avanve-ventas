@@ -213,6 +213,7 @@ thead th{background:var(--surface);color:var(--muted);font-size:0.59rem;text-tra
 tbody tr{border-bottom:1px solid var(--border);transition:background 0.15s;}
 tbody tr:hover{background:rgba(255,255,255,0.025);}
 tbody td{padding:8px 9px;white-space:nowrap;font-family:'Roboto Mono',monospace;font-size:0.67rem;}
+.t-av thead th,.t-av tbody td{padding-left:5px;padding-right:5px;}
 .nc{font-family:'Roboto',sans-serif;font-weight:600;font-size:0.7rem;}
 .badge{display:inline-block;padding:2px 6px;border-radius:20px;font-size:0.59rem;font-weight:700;}
 .bg2{background:rgba(0,212,170,0.15);color:var(--accent);}
@@ -438,7 +439,7 @@ tr.sup-group-sum td{
       <div class="panel">
         <div class="ptitle"><span class="dot p"></span>Tabla de avance</div>
         <div class="searchbar"><input id="sav" placeholder="🔍 Buscar vendedor..." oninput="renderAv()"></div>
-        <div class="ts hm"><table><thead><tr><th>#</th><th>Supervisor</th><th>Vendedor</th><th>Día de Visita</th><th>Objetivo</th><th>Facturado</th><th>Fact. Día</th><th>Proyección</th><th>Avance%</th><th>Cumpl.</th><th>CCC/Cartera</th><th>Media Nec.</th><th>Cobro</th><th>Cant. SKU</th><th>Estado</th></tr></thead><tbody id="tb-av"></tbody></table></div>
+        <div class="ts hm"><table class="t-av"><thead><tr><th>#</th><th>Supervisor</th><th>Vendedor</th><th>Día de Visita</th><th>Objetivo</th><th>Facturado</th><th>Fact. Día</th><th>Proyección</th><th>Avance%</th><th>Cumpl.</th><th>CCC/Cartera</th><th title="Facturación acumulada / días trabajados">Media Real</th><th>Media Nec.</th><th>Cobro</th><th>Cant. SKU</th><th>Estado</th></tr></thead><tbody id="tb-av"></tbody></table></div>
         <div class="mc" id="mc-av"></div>
       </div>
     </div>
@@ -1148,7 +1149,7 @@ function renderAv(){
     const col=sc(sup);
 
     // Group header row
-    rows+=`<tr class="sup-group-hdr"><td colspan="14" style="color:${col};border-bottom-color:${col}">
+    rows+=`<tr class="sup-group-hdr"><td colspan="16" style="color:${col};border-bottom-color:${col}">
       <span style="display:inline-flex;align-items:center;gap:8px;">
         <span style="width:8px;height:8px;border-radius:50%;background:${col};display:inline-block"></span>
         ${sl(sup)}
@@ -1178,6 +1179,7 @@ function renderAv(){
         <td><div class="mbw"><div class="mbbg"><div class="mbf ${x.avance_pct<15?'d':''}" style="width:${Math.min(x.avance_pct*100/40,100)}%"></div></div><span class="${x.avance_pct>=20?'ph':x.avance_pct>=12?'pm':'pl'}">${x.avance_pct}%</span></div></td>
         <td class="${c>=100?'ph':c>=80?'pm':'pl'}" style="font-weight:700">${c}%</td>
         <td>${(()=>{const cv=covOf(x.codigo);return cccCartHtml(cv?cv.ccc:null,cv?cv.cartera:null);})()}</td>
+        <td>${fmt(x.media_real)}</td>
         <td>${fmt(x.media_nec)}</td>
         <td title="${cobroTitle(x)}">${x.cobro?fmt(x.cobro):'—'}</td>
         <td style="color:var(--text);font-weight:600">${x.cantidad_sku!=null?x.cantidad_sku:'—'}</td>
@@ -1193,6 +1195,7 @@ function renderAv(){
         <div class="mcr"><span>Avance</span><span>${x.avance_pct}%</span></div>
         <div class="mcr"><span>Cumpl.</span><span style="color:${gc(c)};font-weight:700">${c}%</span></div>
         <div class="mcr"><span>CCC/Cartera</span><span>${(()=>{const cv=covOf(x.codigo);return cv&&cv.cartera?`${(cv.ccc/cv.cartera*100).toFixed(1)}% (${cv.ccc}/${cv.cartera})`:'—';})()}</span></div>
+        <div class="mcr"><span>Media real</span><span>${fmt(x.media_real)}</span></div>
         <div class="mcr"><span>Media nec.</span><span>${fmt(x.media_nec)}</span></div>
         <div class="mcr"><span>Cobro</span><span title="${cobroTitle(x)}">${x.cobro?fmt(x.cobro):"—"}</span></div>
         <div class="mcr"><span>Cant. SKU</span><span>${x.cantidad_sku!=null?x.cantidad_sku:"—"}</span></div>
@@ -1212,6 +1215,9 @@ function renderAv(){
     // Media necesaria del supervisor = misma fórmula que el vendedor: (objetivo − facturado) / días restantes
     const _dRest=(window.DIAS_CALC&&window.DIAS_CALC.rest)||0;
     const tMN=_dRest>0?Math.round((to-tf)/_dRest):group.reduce((s,x)=>s+(x.media_nec||0),0);
+    // Media real del supervisor = facturado del grupo / días trabajados
+    const _dTrab=(window.DIAS_CALC&&window.DIAS_CALC.trab)||0;
+    const tMR=_dTrab>0?Math.round(tf/_dTrab):0;
     // SKU del grupo: artículos distintos vendidos por todos sus vendedores juntos
     // (un artículo vendido por varios vendedores del grupo cuenta una sola vez).
     const _skuDet=window.SKU_PROV_DETAIL||{};
@@ -1234,6 +1240,7 @@ function renderAv(){
       <td></td>
       <td style="color:${gc(+avgC)};font-weight:800">${avgC}%</td>
       <td style="color:#ffffff">${_covGrp.length?cccCartHtml(gCCC,gCAR):'—'}</td>
+      <td style="color:#ffffff">${fmt(tMR)}</td>
       <td style="color:#ffffff">${fmt(tMN)}</td>
       <td>${tc?fmt(tc):'—'}</td>
       <td style="color:#ffffff;font-weight:800">${tSku!=null?tSku:'—'}</td>
