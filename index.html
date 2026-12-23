@@ -517,7 +517,7 @@ tr.sup-group-sum td{
       <div class="cob-split">
       <div class="panel">
         <div class="ptitle"><span class="dot p"></span>Eficacia por vendedor <span id="efi-fecha" style="font-family:'Roboto Mono',monospace;font-size:0.62rem;font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0;margin-left:6px"></span></div>
-        <div class="ts hm"><table><thead><tr><th>Vendedor</th><th>Visitados</th><th>Ventas</th><th title="Visitados / ventas">Visitas por venta</th><th title="Ventas / visitados">Eficacia</th></tr></thead><tbody id="tb-efi"></tbody></table></div>
+        <div class="ts hm"><table><thead><tr><th>Vendedor</th><th>Visitados</th><th>Ventas</th><th title="Ventas / visitados">Eficacia</th></tr></thead><tbody id="tb-efi"></tbody></table></div>
         <div class="mc" id="mc-efi"></div>
       </div>
       <div class="panel cob-detail-panel" id="efi-detail-panel">
@@ -1482,7 +1482,7 @@ function renderEfi() {
   if (!E) {
     document.getElementById('kpi-efi').innerHTML = '';
     document.getElementById('mc-efi').innerHTML = '';
-    tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px">Todavía no se cargó la eficacia. Corré correr_eficacia.bat.</td></tr>';
+    tb.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px">Todavía no se cargó la eficacia. Corré correr_eficacia.bat.</td></tr>';
     renderEfiDetail();
     return;
   }
@@ -1499,7 +1499,7 @@ function renderEfi() {
     const group = base.filter(x => x.supervisor === sup).sort((a, b) => ef(b) - ef(a));
     if (!group.length) return;
     const col = sc(sup), gVis = sum(group, 'vis'), gVen = sum(group, 'ventas');
-    rows += `<tr class="sup-group-hdr"><td colspan="5" style="color:${col};border-bottom-color:${col}">
+    rows += `<tr class="sup-group-hdr"><td colspan="4" style="color:${col};border-bottom-color:${col}">
       <span style="display:inline-flex;align-items:center;gap:8px;">
         <span style="width:8px;height:8px;border-radius:50%;background:${col};display:inline-block"></span>${sl(sup)}
         <span style="font-family:'Roboto Mono',monospace;font-size:0.6rem;font-weight:400;color:var(--muted)">${group.length} vendedores</span>
@@ -1509,14 +1509,14 @@ function renderEfi() {
     group.forEach(x => {
       const vSel = efiSel === x.codigo ? ' sel' : '';
       const nom = `<span style="color:var(--muted);font-size:0.62rem;margin-right:4px">${x.codigo}</span>${x.nombre}`;
-      rows += `<tr class="hst-vendor-row cob-click${vSel}" onclick="selectEfi('${x.codigo}')" title="Ver día por día"><td class="nc">${nom}</td><td>${x.vis}</td><td>${x.ventas}</td><td>${efiXv(x.ventas, x.vis)}</td><td>${efiBar(x.ventas, x.vis, col)}</td></tr>`;
+      rows += `<tr class="hst-vendor-row cob-click${vSel}" onclick="selectEfi('${x.codigo}')" title="Ver día por día"><td class="nc">${nom}</td><td>${x.vis}</td><td>${x.ventas}</td><td>${efiBar(x.ventas, x.vis, col)}</td></tr>`;
       mcRows += `<div class="mcard cob-click${vSel}" onclick="selectEfi('${x.codigo}')" style="border-left:3px solid ${col}"><div class="mcnm">${nom}</div><div class="mcr"><span>Eficacia</span><span style="font-weight:700">${efiPct(x.ventas, x.vis)}</span></div><div class="mcr"><span>Visitados</span><span>${x.vis}</span></div><div class="mcr"><span>Ventas</span><span>${x.ventas}</span></div></div>`;
     });
     rows += `<tr class="sup-group-sum" style="font-weight:700;background:#1a1d28">
       <td style="color:#ffffff;font-weight:800">${sl(sup)}</td><td style="color:#ffffff">${gVis}</td><td style="color:#ffffff">${gVen}</td>
-      <td style="color:#ffffff">${efiXv(gVen, gVis)}</td><td style="color:var(--accent)">${efiPct(gVen, gVis)}</td></tr>`;
+      <td style="color:var(--accent)">${efiPct(gVen, gVis)}</td></tr>`;
   });
-  tb.innerHTML = rows || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px">Sin datos para este filtro.</td></tr>';
+  tb.innerHTML = rows || '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px">Sin datos para este filtro.</td></tr>';
   document.getElementById('mc-efi').innerHTML = mcRows;
   renderEfiDetail();
 }
