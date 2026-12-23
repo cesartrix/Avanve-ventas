@@ -461,7 +461,6 @@ tr.sup-group-sum td{
       <div id="hr-detalle" style="display:none">
       <div class="hr-filtros">
         <label>Día <select id="hr-dia" onchange="hrDia=this.value;renderHoras()"></select></label>
-        <label>Vendedor <select id="hr-ven" onchange="hrSel=this.value||null;renderHoras()"></select></label>
       </div>
       <div class="kstrip" id="kpi-hr"></div>
       <div class="cob-split">
@@ -471,7 +470,7 @@ tr.sup-group-sum td{
         <div class="mc" id="mc-hr"></div>
       </div>
       <div class="panel cob-detail-panel" id="hr-detail-panel">
-        <div class="ptitle"><span class="dot o"></span>Día por día del vendedor</div>
+        <div class="ptitle"><span class="dot o"></span>Primer y último cliente</div>
         <div id="hr-detail"></div>
       </div>
       </div>
@@ -2966,8 +2965,6 @@ function renderHoras() {
   const fDia = (iso, o) => new Date(iso + 'T12:00:00').toLocaleDateString('es-AR', o);
   const largo = fDia(hrDia, { weekday: 'long', day: 'numeric', month: 'long' });
   document.getElementById('hr-dia').innerHTML = dias.slice().reverse().map(d => `<option value="${d}"${d === hrDia ? ' selected' : ''}>${fDia(d, { weekday: 'short', day: '2-digit', month: '2-digit' })}</option>`).join('');
-  document.getElementById('hr-ven').innerHTML = '<option value="">Todos</option>' + grupos.map(([s, g]) => `<optgroup label="${sl(s)}">` +
-    g.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map(x => `<option value="${x.codigo}"${x.codigo === hrSel ? ' selected' : ''}>${x.codigo} - ${x.nombre}</option>`).join('') + '</optgroup>').join('');
   document.getElementById('hr-fecha').textContent = '· ' + largo;
   const media = (g, k) => { const v = g.map(x => x[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const v = hrSel ? base.find(x => x.codigo === hrSel) : null;
@@ -2990,7 +2987,7 @@ function renderHoras() {
     g.forEach(x => {
       const sel = hrSel === x.codigo ? ' sel' : '', nom = `<span style="color:var(--muted);font-size:0.62rem;margin-right:4px">${x.codigo}</span>${x.nombre}`;
       const hd = `<span style="font-weight:700;color:${hrColor(x.h)}">${hrTxt(x.h)}</span>`, hp = `<span style="font-weight:700;color:${hrColor(x.prom)}">${hrTxt(x.prom)}</span>`;
-      rows += `<tr class="hst-vendor-row cob-click${sel}" onclick="selectHr('${x.codigo}')" title="Ver día por día"><td class="nc">${nom}</td><td style="white-space:nowrap">${hrTramo(x.d, 0)}</td><td style="white-space:nowrap">${hrTramo(x.d, 2)}</td><td>${hd}</td><td>${hp}</td></tr>`;
+      rows += `<tr class="hst-vendor-row cob-click${sel}" onclick="selectHr('${x.codigo}')" title="Ver primer y último cliente"><td class="nc">${nom}</td><td style="white-space:nowrap">${hrTramo(x.d, 0)}</td><td style="white-space:nowrap">${hrTramo(x.d, 2)}</td><td>${hd}</td><td>${hp}</td></tr>`;
       mcRows += `<div class="mcard cob-click${sel}" onclick="selectHr('${x.codigo}')" style="border-left:3px solid ${col}"><div class="mcnm">${nom}</div><div class="mcr"><span>Horas del día</span>${hd}</div><div class="mcr"><span>Mañana</span><span>${hrTramo(x.d, 0)}</span></div><div class="mcr"><span>Tarde</span><span>${hrTramo(x.d, 2)}</span></div><div class="mcr"><span>Promedio mes</span>${hp}</div></div>`;
     });
     rows += `<tr class="sup-group-sum" style="font-weight:700;background:#1a1d28"><td style="color:#ffffff;font-weight:800">${sl(sup)}</td><td colspan="2" style="color:var(--muted);font-weight:400">promedio</td><td style="color:#ffffff">${hrTxt(media(g, 'h'))}</td><td style="color:var(--accent)">${hrTxt(media(g, 'prom'))}</td></tr>`;
@@ -2998,15 +2995,11 @@ function renderHoras() {
   document.getElementById('tb-hr').innerHTML = rows;
   document.getElementById('mc-hr').innerHTML = mcRows;
   const el = document.getElementById('hr-detail');
-  if (!v) { el.innerHTML = '<div style="text-align:center;color:var(--muted);padding:30px;font-size:0.8rem;">Elegí un vendedor para ver sus horas de cada día.</div>'; return; }
+  if (!v) { el.innerHTML = '<div style="text-align:center;color:var(--muted);padding:30px;font-size:0.8rem;">Tocá un vendedor de la lista para ver el primer y el último cliente de cada turno.</div>'; return; }
   el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><span style="font-family:'Roboto Mono',monospace;font-size:0.65rem;color:var(--muted)">${v.codigo}</span><span style="font-weight:700">${v.nombre}</span>${tag(v.supervisor)}</div>
     <div style="font-family:'Roboto Mono',monospace;font-size:0.72rem;color:var(--muted);margin-bottom:10px"><span style="color:var(--text);font-weight:700">${hrTxt(v.prom)}</span> de promedio en ${v.n} días, sin sábados</div>
-    <div style="font-size:0.72rem;font-weight:700;margin-bottom:7px">Primer y último cliente · ${largo}</div>
-    ${hrClientes(v.d)}
-    <table><thead><tr><th>Día</th><th>Mañana</th><th>Tarde</th><th>Horas</th></tr></thead><tbody>` + dias.map(d => {
-      const x = M.vend[v.codigo].d[d] || null, sab = hrSabado(d);
-      return `<tr class="cob-click${d === hrDia ? ' sel' : ''}" onclick="hrDia='${d}';renderHoras()" style="${sab ? 'opacity:0.6' : ''}"${sab ? ' title="Los sábados no entran en el promedio"' : ''}><td class="nc" style="white-space:nowrap">${fDia(d, { weekday: 'short', day: '2-digit', month: '2-digit' })}</td><td style="white-space:nowrap">${hrTramo(x, 0)}</td><td style="white-space:nowrap">${hrTramo(x, 2)}</td><td style="font-weight:700;color:${sab ? 'var(--muted)' : hrColor(hrHoras(x))}">${hrTxt(hrHoras(x))}</td></tr>`;
-    }).join('') + '</tbody></table>';
+    <div style="font-size:0.72rem;font-weight:700;margin-bottom:7px">${largo[0].toUpperCase() + largo.slice(1)}</div>
+    ${hrClientes(v.d)}`;
 }
 function selectHr(cod) {
   hrSel = hrSel === cod ? null : cod;
