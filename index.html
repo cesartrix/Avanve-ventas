@@ -2900,8 +2900,8 @@ async function loadTrazDate(fecha) {
 }
 
 // ===== HORAS EN RUTA (visitas por cliente del portal Nextbyn, días cerrados) =====
-// window.HORAS_RUTA = { subido, meses:{ 'AAAA-MM':{ desde, hasta, dias:[iso], vend:{ cod:{ n, d:{ iso:[mIni,mFin,tIni,tFin] } } } } } }
-// (segundos del día o null; GET /api/saldos?tipo=horas -> data/horas_ruta.json, lo sube chess_sync/horas_sync.py)
+// window.HORAS_RUTA = { subido, meses:{ 'AAAA-MM':{ desde, hasta, dias:[iso], vend:{ cod:{ n, d:{ iso:[mIni,mFin,tIni,tFin, cliente de cada una (4)] } } } } } }
+// (segundos del día o null; cliente = "código - nombre", puede faltar en datos viejos; GET /api/saldos?tipo=horas -> data/horas_ruta.json, lo sube chess_sync/horas_sync.py)
 // Horas del día = mañana (8 a 15) + tarde (17 a 20), de la primera a la última visita de cada tramo.
 // Promedio = días de trabajo del admin, sin sábados y sin los días en que el vendedor no tuvo visitas.
 window.HORAS_RUTA = null;
@@ -2919,6 +2919,20 @@ const hrTxt = h => { if (h == null) return '—'; const m = Math.round(h * 60); 
 const hrHora = s => String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0');
 const hrTramo = (x, i) => x && x[i] != null ? `${hrHora(x[i])} – ${hrHora(x[i + 1])}` : '—';
 const hrColor = h => h == null ? 'var(--muted)' : h >= 6 ? '#00d4aa' : h >= 5 ? '#ffcc00' : '#ff4545';
+// Primer y último cliente de cada turno del día elegido (panel del vendedor).
+function hrClientes(x) {
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const fila = (t, i) => {
+    const c = x[i + 4], m = c && c.match(/^(\d+) - (.*)$/);
+    return `<div style="display:flex;gap:10px;align-items:baseline;padding:5px 0;font-size:0.76rem">
+      <span style="color:var(--muted);min-width:50px">${t}</span><span style="font-family:'Roboto Mono',monospace;font-weight:700">${hrHora(x[i])}</span>
+      <span style="flex:1;min-width:0;overflow-wrap:anywhere">${c ? (m ? `<span style="font-family:'Roboto Mono',monospace;font-size:0.62rem;color:var(--muted);margin-right:5px">${m[1]}</span>${esc(m[2])}` : esc(c)) : '<span style="color:var(--muted)">sin dato</span>'}</span></div>`;
+  };
+  const turno = (t, i) => `<div style="background:var(--card);border:1px solid var(--border);border-radius:9px;padding:8px 11px;margin-bottom:8px">
+    <div style="font-size:0.6rem;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:2px">${t}</div>
+    ${x && x[i] != null ? fila('Primero', i) + fila('Último', i + 1) : '<div style="font-size:0.76rem;color:var(--muted);padding:5px 0">Sin visitas en este turno</div>'}</div>`;
+  return turno('Mañana', 0) + turno('Tarde', 2);
+}
 function hrDias(M) {
   const cfg = (window.DIAS_CFG || {})[M.desde.slice(0, 7)];
   const d = cfg && cfg.length ? M.dias.filter(x => cfg.includes(x)) : [];
@@ -2987,6 +3001,8 @@ function renderHoras() {
   if (!v) { el.innerHTML = '<div style="text-align:center;color:var(--muted);padding:30px;font-size:0.8rem;">Elegí un vendedor para ver sus horas de cada día.</div>'; return; }
   el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><span style="font-family:'Roboto Mono',monospace;font-size:0.65rem;color:var(--muted)">${v.codigo}</span><span style="font-weight:700">${v.nombre}</span>${tag(v.supervisor)}</div>
     <div style="font-family:'Roboto Mono',monospace;font-size:0.72rem;color:var(--muted);margin-bottom:10px"><span style="color:var(--text);font-weight:700">${hrTxt(v.prom)}</span> de promedio en ${v.n} días, sin sábados</div>
+    <div style="font-size:0.72rem;font-weight:700;margin-bottom:7px">Primer y último cliente · ${largo}</div>
+    ${hrClientes(v.d)}
     <table><thead><tr><th>Día</th><th>Mañana</th><th>Tarde</th><th>Horas</th></tr></thead><tbody>` + dias.map(d => {
       const x = M.vend[v.codigo].d[d] || null, sab = hrSabado(d);
       return `<tr class="cob-click${d === hrDia ? ' sel' : ''}" onclick="hrDia='${d}';renderHoras()" style="${sab ? 'opacity:0.6' : ''}"${sab ? ' title="Los sábados no entran en el promedio"' : ''}><td class="nc" style="white-space:nowrap">${fDia(d, { weekday: 'short', day: '2-digit', month: '2-digit' })}</td><td style="white-space:nowrap">${hrTramo(x, 0)}</td><td style="white-space:nowrap">${hrTramo(x, 2)}</td><td style="font-weight:700;color:${sab ? 'var(--muted)' : hrColor(hrHoras(x))}">${hrTxt(hrHoras(x))}</td></tr>`;
