@@ -287,6 +287,9 @@ tbody td{padding:8px 9px;white-space:nowrap;font-family:'Roboto Mono',monospace;
 .horas-card-title{font-family:'Roboto',sans-serif;font-size:0.78rem;font-weight:800;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:4px;}
 .horas-card-sub{font-size:0.65rem;color:var(--muted);margin-bottom:12px;}
 .horas-chart-wrap{position:relative;height:320px;}
+.hr-filtros{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 12px;}
+.hr-filtros label{display:flex;align-items:center;gap:7px;font-size:0.72rem;color:var(--muted);max-width:100%;}
+.hr-filtros select{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-family:'Roboto',sans-serif;font-size:0.8rem;min-width:0;max-width:100%;}
 .hst-vendor-row:hover{background:var(--bg);}
 .hst-vendor-row.sel{background:rgba(0,212,170,0.10);}
 tr.sup-group-hdr.sku-sup-click:hover td{background:rgba(255,255,255,0.04);}
@@ -455,6 +458,24 @@ tr.sup-group-sum td{
       </div>
     </div>
   <div class="pg" id="pg-horas">
+      <div id="hr-detalle" style="display:none">
+      <div class="hr-filtros">
+        <label>Día <select id="hr-dia" onchange="hrDia=this.value;renderHoras()"></select></label>
+        <label>Vendedor <select id="hr-ven" onchange="hrSel=this.value||null;renderHoras()"></select></label>
+      </div>
+      <div class="kstrip" id="kpi-hr"></div>
+      <div class="cob-split">
+      <div class="panel">
+        <div class="ptitle"><span class="dot p"></span>Horas en ruta <span id="hr-fecha" style="font-family:'Roboto Mono',monospace;font-size:0.62rem;font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0;margin-left:6px"></span></div>
+        <div class="ts hm"><table><thead><tr><th>Vendedor</th><th title="Primera visita desde las 8:00 y última antes de las 15:00">Mañana</th><th title="Primera visita desde las 17:00 y última antes de las 20:00">Tarde</th><th>Horas del día</th><th title="Promedio del mes sin sábados, solo días de trabajo con visitas">Promedio mes</th></tr></thead><tbody id="tb-hr"></tbody></table></div>
+        <div class="mc" id="mc-hr"></div>
+      </div>
+      <div class="panel cob-detail-panel" id="hr-detail-panel">
+        <div class="ptitle"><span class="dot o"></span>Día por día del vendedor</div>
+        <div id="hr-detail"></div>
+      </div>
+      </div>
+      </div>
       <div class="horas-grid" id="horas-grid">
         <div style="color:var(--muted);padding:40px;text-align:center">Cargando...</div>
       </div>
@@ -1991,7 +2012,7 @@ function renderCobDetail(){
 function buildRanking(){const d=filt(A).sort((a,b)=>b.cumplimiento-a.cumplimiento);const m=['🥇','🥈','🥉','4️⃣','5️⃣'];document.getElementById('rtop').innerHTML=d.slice(0,5).map((x,i)=>`<div class="sr"><span class="sn">${m[i]} <span style="color:var(--muted);font-size:0.72rem">${x.codigo}</span> ${x.nombre} ${tag(x.supervisor,true)}</span><span class="sv">${x.cumplimiento}%</span></div>`).join('');document.getElementById('rbot').innerHTML=d.slice(-5).reverse().map(x=>`<div class="sr"><span class="sn" style="color:#ff4545"><span style="color:#ff454599;font-size:0.72rem">${x.codigo}</span> ${x.nombre} ${tag(x.supervisor,true)}</span><span style="font-family:'Roboto Mono',monospace;color:#ff4545">${x.cumplimiento}%</span></div>`).join('');}
 function buildSupCards(){document.getElementById('supcards').innerHTML=SUPS.map(s=>{const d=A.filter(x=>x.supervisor===s);if(!d.length)return'';const sub2=(window.SUP_SUBTOTALS||{})[s];const tf=sub2?sub2.facturacion:d.reduce((a,x)=>a+x.facturacion,0),to=sub2?sub2.objetivo:d.reduce((a,x)=>a+x.objetivo,0),tp2=sub2?sub2.proyeccion:d.reduce((a,x)=>a+x.proyeccion,0),avgC=(to>0?tp2/to*100:0).toFixed(1),ok=d.filter(x=>x.cumplimiento>=100).length,col=sc(s);return`<div class="scard" style="border-left-color:${col}"><div class="scnm" style="color:${col}">${sl(s)}</div><div class="scr"><span>Vendedores</span><span>${d.length}</span></div><div class="scr"><span>Facturado</span><span>${fmt(tf)}</span></div><div class="scr"><span>Objetivo</span><span>${fmt(to)}</span></div><div class="scr"><span>Cumpl. prom.</span><span style="color:${gc(+avgC)}">${avgC}%</span></div><div class="scr"><span>En objetivo</span><span style="color:#00d4aa">${ok}/${d.length}</span></div></div>`;}).join('');}
 
-function refresh(){buildKpiAv();buildKpiCob();buildCC();buildCF();buildCCob();buildCCCC();buildDist();buildCSF();buildCSC();renderAv();renderCob();buildRanking();buildSupCards();renderSku();if(typeof renderProv==='function')renderProv();renderEnt();renderEfi();renderCc();if(typeof renderMapa==='function')renderMapa(false);}
+function refresh(){buildKpiAv();buildKpiCob();buildCC();buildCF();buildCCob();buildCCCC();buildDist();buildCSF();buildCSC();renderAv();renderCob();buildRanking();buildSupCards();renderSku();if(typeof renderProv==='function')renderProv();renderEnt();renderEfi();renderHoras();renderCc();if(typeof renderMapa==='function')renderMapa(false);}
 
 // ===== SKU POR VENDEDOR / PROVEEDOR: UI =====
 // Cantidad de SKU de un grupo de vendedores: artículos distintos (unión).
@@ -2878,6 +2899,116 @@ async function loadTrazDate(fecha) {
   } catch(e) { console.error('loadTrazDate error:', e); }
 }
 
+// ===== HORAS EN RUTA (visitas por cliente del portal Nextbyn, días cerrados) =====
+// window.HORAS_RUTA = { subido, meses:{ 'AAAA-MM':{ desde, hasta, dias:[iso], vend:{ cod:{ n, d:{ iso:[mIni,mFin,tIni,tFin] } } } } } }
+// (segundos del día o null; GET /api/saldos?tipo=horas -> data/horas_ruta.json, lo sube chess_sync/horas_sync.py)
+// Horas del día = mañana (8 a 15) + tarde (17 a 20), de la primera a la última visita de cada tramo.
+// Promedio = días de trabajo del admin, sin sábados y sin los días en que el vendedor no tuvo visitas.
+window.HORAS_RUTA = null;
+let hrDia = null, hrSel = null;
+async function loadHoras() {
+  try {
+    const r = await fetch('/api/saldos?tipo=horas', { cache: 'no-store' });
+    if (r.ok) window.HORAS_RUTA = await r.json();
+  } catch (e) { console.warn('Horas en ruta no disponibles:', e); }
+}
+const hrMes = () => { const m = window.HORAS_RUTA && window.HORAS_RUTA.meses; return m && Object.keys(m).length ? m[Object.keys(m).sort().pop()] : null; };
+const hrSabado = iso => new Date(iso + 'T12:00:00').getDay() === 6;
+const hrHoras = x => x ? ((x[1] || 0) - (x[0] || 0) + (x[3] || 0) - (x[2] || 0)) / 3600 : null;
+const hrTxt = h => { if (h == null) return '—'; const m = Math.round(h * 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
+const hrHora = s => String(Math.floor(s / 3600)).padStart(2, '0') + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0');
+const hrTramo = (x, i) => x && x[i] != null ? `${hrHora(x[i])} – ${hrHora(x[i + 1])}` : '—';
+const hrColor = h => h == null ? 'var(--muted)' : h >= 6 ? '#00d4aa' : h >= 5 ? '#ffcc00' : '#ff4545';
+function hrDias(M) {
+  const cfg = (window.DIAS_CFG || {})[M.desde.slice(0, 7)];
+  const d = cfg && cfg.length ? M.dias.filter(x => cfg.includes(x)) : [];
+  return d.length ? d : M.dias;
+}
+function hrPromedio(M, cod) {
+  const v = M.vend[cod];
+  if (!v) return { prom: null, n: 0 };
+  const h = hrDias(M).filter(d => !hrSabado(d) && v.d[d]).map(d => hrHoras(v.d[d]));
+  return { prom: h.length ? h.reduce((a, b) => a + b, 0) / h.length : null, n: h.length };
+}
+// Reemplaza las horas cargadas a mano (Excel de objetivos) por las calculadas. Sin datos del portal, quedan las manuales.
+function aplicarHorasRuta() {
+  const M = hrMes();
+  if (!M) return;
+  window.HORAS = A.map(x => ({ cod: x.codigo, nombre: x.nombre, supervisor: x.supervisor, horas: hrPromedio(M, x.codigo).prom })).filter(x => x.horas != null);
+}
+function renderHoras() {
+  const M = hrMes(), cont = document.getElementById('hr-detalle');
+  if (!cont || !M) return;
+  cont.style.display = '';
+  const dias = hrDias(M), info = {};
+  A.forEach(x => { info[x.codigo] = x; });
+  if (!dias.includes(hrDia)) hrDia = dias[dias.length - 1];
+  const base = filt(Object.entries(M.vend).filter(([, v]) => Object.keys(v.d).length).map(([cod, v]) => {
+    const x = info[cod], p = hrPromedio(M, cod), d = v.d[hrDia] || null;
+    return { codigo: cod, nombre: x ? x.nombre : v.n, supervisor: x ? x.supervisor : 'SIN SUPERVISOR', d, h: hrHoras(d), prom: p.prom, n: p.n };
+  }));
+  if (hrSel && !base.some(x => x.codigo === hrSel)) hrSel = null;
+  const grupos = (cur === 'TODOS' ? [...SUPS] : [cur]).map(s => [s, base.filter(x => x.supervisor === s).sort((a, b) => (b.h ?? -1) - (a.h ?? -1))]).filter(g => g[1].length);
+  const fDia = (iso, o) => new Date(iso + 'T12:00:00').toLocaleDateString('es-AR', o);
+  const largo = fDia(hrDia, { weekday: 'long', day: 'numeric', month: 'long' });
+  document.getElementById('hr-dia').innerHTML = dias.slice().reverse().map(d => `<option value="${d}"${d === hrDia ? ' selected' : ''}>${fDia(d, { weekday: 'short', day: '2-digit', month: '2-digit' })}</option>`).join('');
+  document.getElementById('hr-ven').innerHTML = '<option value="">Todos</option>' + grupos.map(([s, g]) => `<optgroup label="${sl(s)}">` +
+    g.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map(x => `<option value="${x.codigo}"${x.codigo === hrSel ? ' selected' : ''}>${x.codigo} - ${x.nombre}</option>`).join('') + '</optgroup>').join('');
+  document.getElementById('hr-fecha').textContent = '· ' + largo;
+  const media = (g, k) => { const v = g.map(x => x[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const v = hrSel ? base.find(x => x.codigo === hrSel) : null;
+  const kpi = (c, t, val, sub, col) => `<div class="kpi ${c}"><div class="kl">${t}</div><div class="kv"${col ? ` style="color:${col}"` : ''}>${val}</div><div class="ks">${sub}</div></div>`;
+  const conSup = base.filter(x => x.supervisor !== 'SIN SUPERVISOR'), enRuta = conSup.filter(x => x.h != null), conProm = conSup.filter(x => x.prom != null);
+  document.getElementById('kpi-hr').innerHTML = v
+    ? kpi('', 'Horas del día', hrTxt(v.h), largo, hrColor(v.h)) + kpi('o', 'Mañana', hrTramo(v.d, 0), 'primera y última visita') +
+      kpi('p', 'Tarde', hrTramo(v.d, 2), 'primera y última visita') + kpi('y', 'Promedio del mes', hrTxt(v.prom), `${v.n} días con visitas, sin sábados`, hrColor(v.prom))
+    : kpi('', 'Horas del día', hrTxt(media(conSup, 'h')), 'promedio por vendedor') + kpi('o', 'Vendedores en ruta', `${enRuta.length}/${conSup.length}`, largo) +
+      kpi('p', 'Promedio del mes', hrTxt(media(conSup, 'prom')), 'por vendedor, sin sábados') +
+      kpi('y', 'Llegan a 6 horas', `${conProm.filter(x => x.prom >= 6).length}/${conProm.length}`, 'en el promedio del mes');
+  let rows = '', mcRows = '';
+  grupos.forEach(([sup, g]) => {
+    const col = sc(sup);
+    rows += `<tr class="sup-group-hdr"><td colspan="5" style="color:${col};border-bottom-color:${col}"><span style="display:inline-flex;align-items:center;gap:8px;">
+        <span style="width:8px;height:8px;border-radius:50%;background:${col};display:inline-block"></span>${sl(sup)}
+        <span style="font-family:'Roboto Mono',monospace;font-size:0.6rem;font-weight:400;color:var(--muted)">${g.length} vendedores</span></span></td></tr>`;
+    mcRows += `<div style="display:flex;align-items:center;gap:7px;padding:8px 4px 4px;font-size:0.68rem;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:${col}">
+      <span style="width:7px;height:7px;border-radius:50%;background:${col};display:inline-block"></span>${sl(sup)}</div>`;
+    g.forEach(x => {
+      const sel = hrSel === x.codigo ? ' sel' : '', nom = `<span style="color:var(--muted);font-size:0.62rem;margin-right:4px">${x.codigo}</span>${x.nombre}`;
+      const hd = `<span style="font-weight:700;color:${hrColor(x.h)}">${hrTxt(x.h)}</span>`, hp = `<span style="font-weight:700;color:${hrColor(x.prom)}">${hrTxt(x.prom)}</span>`;
+      rows += `<tr class="hst-vendor-row cob-click${sel}" onclick="selectHr('${x.codigo}')" title="Ver día por día"><td class="nc">${nom}</td><td style="white-space:nowrap">${hrTramo(x.d, 0)}</td><td style="white-space:nowrap">${hrTramo(x.d, 2)}</td><td>${hd}</td><td>${hp}</td></tr>`;
+      mcRows += `<div class="mcard cob-click${sel}" onclick="selectHr('${x.codigo}')" style="border-left:3px solid ${col}"><div class="mcnm">${nom}</div><div class="mcr"><span>Horas del día</span>${hd}</div><div class="mcr"><span>Mañana</span><span>${hrTramo(x.d, 0)}</span></div><div class="mcr"><span>Tarde</span><span>${hrTramo(x.d, 2)}</span></div><div class="mcr"><span>Promedio mes</span>${hp}</div></div>`;
+    });
+    rows += `<tr class="sup-group-sum" style="font-weight:700;background:#1a1d28"><td style="color:#ffffff;font-weight:800">${sl(sup)}</td><td colspan="2" style="color:var(--muted);font-weight:400">promedio</td><td style="color:#ffffff">${hrTxt(media(g, 'h'))}</td><td style="color:var(--accent)">${hrTxt(media(g, 'prom'))}</td></tr>`;
+  });
+  document.getElementById('tb-hr').innerHTML = rows;
+  document.getElementById('mc-hr').innerHTML = mcRows;
+  const el = document.getElementById('hr-detail');
+  if (!v) { el.innerHTML = '<div style="text-align:center;color:var(--muted);padding:30px;font-size:0.8rem;">Elegí un vendedor para ver sus horas de cada día.</div>'; return; }
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;"><span style="font-family:'Roboto Mono',monospace;font-size:0.65rem;color:var(--muted)">${v.codigo}</span><span style="font-weight:700">${v.nombre}</span>${tag(v.supervisor)}</div>
+    <div style="font-family:'Roboto Mono',monospace;font-size:0.72rem;color:var(--muted);margin-bottom:10px"><span style="color:var(--text);font-weight:700">${hrTxt(v.prom)}</span> de promedio en ${v.n} días, sin sábados</div>
+    <table><thead><tr><th>Día</th><th>Mañana</th><th>Tarde</th><th>Horas</th></tr></thead><tbody>` + dias.map(d => {
+      const x = M.vend[v.codigo].d[d] || null, sab = hrSabado(d);
+      return `<tr class="cob-click${d === hrDia ? ' sel' : ''}" onclick="hrDia='${d}';renderHoras()" style="${sab ? 'opacity:0.6' : ''}"${sab ? ' title="Los sábados no entran en el promedio"' : ''}><td class="nc" style="white-space:nowrap">${fDia(d, { weekday: 'short', day: '2-digit', month: '2-digit' })}</td><td style="white-space:nowrap">${hrTramo(x, 0)}</td><td style="white-space:nowrap">${hrTramo(x, 2)}</td><td style="font-weight:700;color:${sab ? 'var(--muted)' : hrColor(hrHoras(x))}">${hrTxt(hrHoras(x))}</td></tr>`;
+    }).join('') + '</tbody></table>';
+}
+function selectHr(cod) {
+  hrSel = hrSel === cod ? null : cod;
+  renderHoras();
+  const pnl = document.getElementById('hr-detail-panel');
+  let top = 0;
+  document.querySelectorAll('header, .supbar, .stabs').forEach(h => {
+    const cs = getComputedStyle(h);
+    if (cs.position === 'sticky' || cs.position === 'fixed') top = Math.max(top, h.getBoundingClientRect().bottom);
+  });
+  if (window.innerWidth <= 900) {
+    if (hrSel) window.scrollTo({ top: pnl.getBoundingClientRect().top + window.scrollY - top - 8, behavior: 'smooth' });
+  } else {
+    if (top > 0) pnl.style.setProperty('--cob-sticky-top', (top + 8) + 'px');
+    pnl.scrollTop = 0;
+  }
+}
+
 // ===== HORAS CHART =====
 const horasChartInstances = {};
 function buildHorasChart() {
@@ -2903,7 +3034,7 @@ function buildHorasChart() {
   grid.innerHTML = Object.keys(sups).sort((a, b) => SUPS.indexOf(a) - SUPS.indexOf(b)).map(sup =>
     `<div class="horas-card">
       <div class="horas-card-title" style="color:${SUP_COLORS[sup]||'var(--accent)'}">${sl(sup).toUpperCase()}</div>
-      <div class="horas-card-sub">Objetivo: 6h · ${sups[sup].length} vendedores</div>
+      <div class="horas-card-sub">Promedio del mes${hrMes() ? ' sin sábados' : ''} · Objetivo: 6h · ${sups[sup].length} vendedores</div>
       <div class="horas-chart-wrap"><canvas id="horas-chart-${sup.replace(/ /g,'_')}"></canvas></div>
     </div>`
   ).join('');
@@ -3345,6 +3476,7 @@ async function autoLoadFromServer() {
   loadLegacyExcel();
   loadSaldos().then(renderCc);
   Promise.all([window.DIAS_PROMISE, loadEficacia()]).then(renderEfi);
+  Promise.all([window.DIAS_PROMISE, loadHoras()]).then(() => { if (!hrMes()) return; aplicarHorasRuta(); renderHoras(); buildHorasChart(); });
 }
 
 // Histórico mensual y artículos disponibles: del último Excel completo, en segundo plano.
@@ -3535,6 +3667,9 @@ function resumenMensualDatos(h) {
   const fp = M.fact_pago || null;
   const dv = M.dia_visita || {};
   const horasBy = {}; (objs.horas || []).forEach(x => { if (+x.horas > 0) horasBy[String(x.codigo)] = +x.horas; });
+  // Horas en ruta calculadas del portal, si están las de ese mes; si no, las cargadas a mano.
+  const hrM = window.HORAS_RUTA && window.HORAS_RUTA.meses && window.HORAS_RUTA.meses[h.key];
+  if (hrM) Object.keys(hrM.vend).forEach(c => { const p = hrPromedio(hrM, c).prom; if (p != null) horasBy[c] = p; });
   const vens = h.vendedores.filter(x => x.supervisor && x.supervisor !== 'SIN SUPERVISOR').map(x => {
     const p = fp ? (fp[x.codigo] || {}) : null;
     const proy = x.proyeccion || x.facturacion;
