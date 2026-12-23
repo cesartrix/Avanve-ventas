@@ -419,6 +419,7 @@ tr.sup-group-sum td{
     <button class="stab active" onclick="showSec('avance',this)">📈 Avance</button>
     <button class="stab" onclick="showSec('cobertura',this)">🗂 Cobertura</button>
     <button class="stab" onclick="showSec('entregas',this)">🚚 Entregas</button>
+    <button class="stab" onclick="showSec('eficacia',this)">🎯 Eficacia</button>
     <button class="stab" onclick="showSec('ctacte',this)">💳 Cta Cte</button>
     <button class="stab" onclick="showSec('mapa',this)">🗺 Mapa</button>
     <button class="stab" onclick="showSec('historico',this)">📅 Histórico</button>
@@ -508,6 +509,20 @@ tr.sup-group-sum td{
       <div class="panel cob-detail-panel" id="ent-detail-panel">
         <div class="ptitle"><span class="dot o"></span>Clientes facturados</div>
         <div id="ent-detail"></div>
+      </div>
+      </div>
+    </div>
+    <div class="pg" id="pg-eficacia">
+      <div class="kstrip" id="kpi-efi"></div>
+      <div class="cob-split">
+      <div class="panel">
+        <div class="ptitle"><span class="dot p"></span>Eficacia por vendedor <span id="efi-fecha" style="font-family:'Roboto Mono',monospace;font-size:0.62rem;font-weight:400;color:var(--muted);text-transform:none;letter-spacing:0;margin-left:6px"></span></div>
+        <div class="ts hm"><table><thead><tr><th>Vendedor</th><th>Visitados</th><th>Ventas</th><th title="Visitados / ventas">Visitas por venta</th><th title="Ventas / visitados">Eficacia</th></tr></thead><tbody id="tb-efi"></tbody></table></div>
+        <div class="mc" id="mc-efi"></div>
+      </div>
+      <div class="panel cob-detail-panel" id="efi-detail-panel">
+        <div class="ptitle"><span class="dot o"></span>Eficacia día por día</div>
+        <div id="efi-detail"></div>
       </div>
       </div>
     </div>
@@ -1422,6 +1437,119 @@ function renderEntDetail() {
   el.innerHTML = header + resumen + cabecera + filas;
 }
 
+// ===== EFICACIA (visitas y ventas por vendedor, días cerrados del mes) =====
+// window.EFICACIA = { subido, archivo, desde, hasta, dias:[iso], vend:{ cod:{ n, d:{ iso:[visitados, ventas] } } } }
+// (GET /api/saldos?tipo=eficacia -> data/eficacia.json, lo sube chess_sync/eficacia_sync.py)
+// Eficacia = ventas / visitados del período: primero se suman los días y después se divide.
+window.EFICACIA = null;
+let efiSel = null;
+async function loadEficacia() {
+  try {
+    const r = await fetch('/api/saldos?tipo=eficacia', { cache: 'no-store' });
+    if (r.ok) window.EFICACIA = await r.json();
+  } catch (e) { console.warn('Eficacia no disponible:', e); }
+}
+const efiPct = (ventas, vis) => vis > 0 ? (ventas / vis * 100).toFixed(1) + '%' : '—';
+const efiXv = (ventas, vis) => ventas > 0 && vis > 0 ? (vis / ventas).toFixed(1) : '—';
+const efiBar = (ventas, vis, col) => {
+  const aviso = ventas > vis ? ' title="Tiene más ventas que visitas registradas (ventas sin visita)"' : '';
+  return `<div class="mbw"${aviso}><div class="mbbg"><div class="mbf" style="width:${vis > 0 ? Math.min(ventas / vis * 100, 100) : 0}%;background:${col}"></div></div><span style="font-weight:700">${efiPct(ventas, vis)}</span></div>`;
+};
+function efiRows() {
+  const info = {};
+  A.forEach(x => { info[x.codigo] = x; });
+  return filt(Object.entries(window.EFICACIA.vend).map(([cod, v]) => {
+    const d = Object.values(v.d), x = info[cod];
+    return { codigo: cod, nombre: x ? x.nombre : v.n, supervisor: x ? x.supervisor : 'SIN SUPERVISOR',
+             vis: d.reduce((s, y) => s + y[0], 0), ventas: d.reduce((s, y) => s + y[1], 0) };
+  }));
+}
+const efiDia = (iso, o) => new Date(iso + 'T12:00:00').toLocaleDateString('es-AR', o);
+function renderEfi() {
+  const tb = document.getElementById('tb-efi');
+  if (!tb) return;
+  const E = window.EFICACIA, dm = { day: '2-digit', month: '2-digit' };
+  document.getElementById('efi-fecha').textContent = E ? `· ${efiDia(E.desde, dm)} al ${efiDia(E.hasta, dm)}` : '';
+  if (!E) {
+    document.getElementById('kpi-efi').innerHTML = '';
+    document.getElementById('mc-efi').innerHTML = '';
+    tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px">Todavía no se cargó la eficacia. Corré correr_eficacia.bat.</td></tr>';
+    renderEfiDetail();
+    return;
+  }
+  const base = efiRows(), sum = (g, k) => g.reduce((s, x) => s + x[k], 0);
+  const tVis = sum(base, 'vis'), tVen = sum(base, 'ventas');
+  document.getElementById('kpi-efi').innerHTML =
+    `<div class="kpi"><div class="kl">Eficacia</div><div class="kv">${efiPct(tVen, tVis)}</div><div class="ks">ventas / visitados</div></div>` +
+    `<div class="kpi o"><div class="kl">Visitados</div><div class="kv">${tVis.toLocaleString('es-AR')}</div><div class="ks">clientes visitados</div></div>` +
+    `<div class="kpi p"><div class="kl">Ventas</div><div class="kv">${tVen.toLocaleString('es-AR')}</div><div class="ks">1 venta cada ${efiXv(tVen, tVis)} visitas</div></div>` +
+    `<div class="kpi y"><div class="kl">Días cerrados</div><div class="kv">${E.dias.length}</div><div class="ks">${efiDia(E.desde, dm)} al ${efiDia(E.hasta, dm)}</div></div>`;
+  let rows = '', mcRows = '';
+  const ef = x => x.vis > 0 ? x.ventas / x.vis : -1;
+  (cur === 'TODOS' ? [...SUPS] : [cur]).forEach(sup => {
+    const group = base.filter(x => x.supervisor === sup).sort((a, b) => ef(b) - ef(a));
+    if (!group.length) return;
+    const col = sc(sup), gVis = sum(group, 'vis'), gVen = sum(group, 'ventas');
+    rows += `<tr class="sup-group-hdr"><td colspan="5" style="color:${col};border-bottom-color:${col}">
+      <span style="display:inline-flex;align-items:center;gap:8px;">
+        <span style="width:8px;height:8px;border-radius:50%;background:${col};display:inline-block"></span>${sl(sup)}
+        <span style="font-family:'Roboto Mono',monospace;font-size:0.6rem;font-weight:400;color:var(--muted)">${group.length} vendedores</span>
+      </span></td></tr>`;
+    mcRows += `<div style="display:flex;align-items:center;gap:7px;padding:8px 4px 4px;font-size:0.68rem;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:${col}">
+      <span style="width:7px;height:7px;border-radius:50%;background:${col};display:inline-block"></span>${sl(sup)} · ${efiPct(gVen, gVis)}</div>`;
+    group.forEach(x => {
+      const vSel = efiSel === x.codigo ? ' sel' : '';
+      const nom = `<span style="color:var(--muted);font-size:0.62rem;margin-right:4px">${x.codigo}</span>${x.nombre}`;
+      rows += `<tr class="hst-vendor-row cob-click${vSel}" onclick="selectEfi('${x.codigo}')" title="Ver día por día"><td class="nc">${nom}</td><td>${x.vis}</td><td>${x.ventas}</td><td>${efiXv(x.ventas, x.vis)}</td><td>${efiBar(x.ventas, x.vis, col)}</td></tr>`;
+      mcRows += `<div class="mcard cob-click${vSel}" onclick="selectEfi('${x.codigo}')" style="border-left:3px solid ${col}"><div class="mcnm">${nom}</div><div class="mcr"><span>Eficacia</span><span style="font-weight:700">${efiPct(x.ventas, x.vis)}</span></div><div class="mcr"><span>Visitados</span><span>${x.vis}</span></div><div class="mcr"><span>Ventas</span><span>${x.ventas}</span></div></div>`;
+    });
+    rows += `<tr class="sup-group-sum" style="font-weight:700;background:#1a1d28">
+      <td style="color:#ffffff;font-weight:800">${sl(sup)}</td><td style="color:#ffffff">${gVis}</td><td style="color:#ffffff">${gVen}</td>
+      <td style="color:#ffffff">${efiXv(gVen, gVis)}</td><td style="color:var(--accent)">${efiPct(gVen, gVis)}</td></tr>`;
+  });
+  tb.innerHTML = rows || '<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:24px">Sin datos para este filtro.</td></tr>';
+  document.getElementById('mc-efi').innerHTML = mcRows;
+  renderEfiDetail();
+}
+function selectEfi(cod) {
+  efiSel = efiSel === cod ? null : cod;
+  renderEfi();
+  const pnl = document.getElementById('efi-detail-panel');
+  let top = 0;
+  document.querySelectorAll('header, .supbar, .stabs').forEach(h => {
+    const cs = getComputedStyle(h);
+    if (cs.position === 'sticky' || cs.position === 'fixed') top = Math.max(top, h.getBoundingClientRect().bottom);
+  });
+  if (window.innerWidth <= 900) {
+    if (efiSel) window.scrollTo({ top: pnl.getBoundingClientRect().top + window.scrollY - top - 8, behavior: 'smooth' });
+  } else {
+    if (top > 0) pnl.style.setProperty('--cob-sticky-top', (top + 8) + 'px');
+    pnl.scrollTop = 0;
+  }
+}
+// Sin vendedor elegido muestra el total del filtro (todos o el supervisor).
+function renderEfiDetail() {
+  const el = document.getElementById('efi-detail'), E = window.EFICACIA;
+  if (!el) return;
+  if (!E) { el.innerHTML = ''; return; }
+  const base = efiRows();
+  if (efiSel && !base.some(x => x.codigo === efiSel)) efiSel = null;
+  const v = efiSel ? base.find(x => x.codigo === efiSel) : null;
+  const grupo = v ? [v] : base;
+  const col = v ? sc(v.supervisor) : cur === 'TODOS' ? 'var(--accent)' : sc(cur);
+  const tVis = grupo.reduce((s, x) => s + x.vis, 0), tVen = grupo.reduce((s, x) => s + x.ventas, 0);
+  const titulo = v ? `<span style="font-family:'Roboto Mono',monospace;font-size:0.65rem;color:var(--muted)">${v.codigo}</span><span style="font-weight:700">${v.nombre}</span>${tag(v.supervisor)}`
+                   : `<span style="font-weight:700">${cur === 'TODOS' ? 'Todos los vendedores' : sl(cur)}</span><span style="font-size:0.65rem;color:var(--muted)">Tocá un vendedor para ver el suyo</span>`;
+  const filas = E.dias.map(d => {
+    let vis = 0, ven = 0;
+    grupo.forEach(x => { const y = E.vend[x.codigo].d[d]; if (y) { vis += y[0]; ven += y[1]; } });
+    return `<tr><td class="nc">${efiDia(d, { weekday: 'short', day: '2-digit', month: '2-digit' })}</td><td>${vis}</td><td>${ven}</td><td>${efiBar(ven, vis, col)}</td></tr>`;
+  }).join('');
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">${titulo}</div>
+    <div style="font-family:'Roboto Mono',monospace;font-size:0.72rem;color:var(--muted);margin-bottom:10px"><span style="color:var(--text);font-weight:700">${efiPct(tVen, tVis)}</span> · ${tVen.toLocaleString('es-AR')} ventas / ${tVis.toLocaleString('es-AR')} visitados</div>
+    <table><thead><tr><th>Día</th><th>Visit.</th><th>Ventas</th><th>Eficacia</th></tr></thead><tbody>${filas}</tbody></table>`;
+}
+
 // ===== CUENTA CORRIENTE (saldos por cliente, Excel "saldo total" de Chess subido desde el admin) =====
 // window.SALDOS = { subido, archivo, fecha, cps:[{e,c,cn,loc,v,vn,t,nro,f,fv,ve,d,imp,s,r}] } (GET /api/saldos)
 // Se agrupa por vendedor del comprobante y por cliente. El supervisor sale del tablero (código de vendedor en A),
@@ -1854,7 +1982,7 @@ function renderCobDetail(){
 function buildRanking(){const d=filt(A).sort((a,b)=>b.cumplimiento-a.cumplimiento);const m=['🥇','🥈','🥉','4️⃣','5️⃣'];document.getElementById('rtop').innerHTML=d.slice(0,5).map((x,i)=>`<div class="sr"><span class="sn">${m[i]} <span style="color:var(--muted);font-size:0.72rem">${x.codigo}</span> ${x.nombre} ${tag(x.supervisor,true)}</span><span class="sv">${x.cumplimiento}%</span></div>`).join('');document.getElementById('rbot').innerHTML=d.slice(-5).reverse().map(x=>`<div class="sr"><span class="sn" style="color:#ff4545"><span style="color:#ff454599;font-size:0.72rem">${x.codigo}</span> ${x.nombre} ${tag(x.supervisor,true)}</span><span style="font-family:'Roboto Mono',monospace;color:#ff4545">${x.cumplimiento}%</span></div>`).join('');}
 function buildSupCards(){document.getElementById('supcards').innerHTML=SUPS.map(s=>{const d=A.filter(x=>x.supervisor===s);if(!d.length)return'';const sub2=(window.SUP_SUBTOTALS||{})[s];const tf=sub2?sub2.facturacion:d.reduce((a,x)=>a+x.facturacion,0),to=sub2?sub2.objetivo:d.reduce((a,x)=>a+x.objetivo,0),tp2=sub2?sub2.proyeccion:d.reduce((a,x)=>a+x.proyeccion,0),avgC=(to>0?tp2/to*100:0).toFixed(1),ok=d.filter(x=>x.cumplimiento>=100).length,col=sc(s);return`<div class="scard" style="border-left-color:${col}"><div class="scnm" style="color:${col}">${sl(s)}</div><div class="scr"><span>Vendedores</span><span>${d.length}</span></div><div class="scr"><span>Facturado</span><span>${fmt(tf)}</span></div><div class="scr"><span>Objetivo</span><span>${fmt(to)}</span></div><div class="scr"><span>Cumpl. prom.</span><span style="color:${gc(+avgC)}">${avgC}%</span></div><div class="scr"><span>En objetivo</span><span style="color:#00d4aa">${ok}/${d.length}</span></div></div>`;}).join('');}
 
-function refresh(){buildKpiAv();buildKpiCob();buildCC();buildCF();buildCCob();buildCCCC();buildDist();buildCSF();buildCSC();renderAv();renderCob();buildRanking();buildSupCards();renderSku();if(typeof renderProv==='function')renderProv();renderEnt();renderCc();if(typeof renderMapa==='function')renderMapa(false);}
+function refresh(){buildKpiAv();buildKpiCob();buildCC();buildCF();buildCCob();buildCCCC();buildDist();buildCSF();buildCSC();renderAv();renderCob();buildRanking();buildSupCards();renderSku();if(typeof renderProv==='function')renderProv();renderEnt();renderEfi();renderCc();if(typeof renderMapa==='function')renderMapa(false);}
 
 // ===== SKU POR VENDEDOR / PROVEEDOR: UI =====
 // Cantidad de SKU de un grupo de vendedores: artículos distintos (unión).
@@ -3207,6 +3335,7 @@ async function autoLoadFromServer() {
   } catch (err) { showErr(err.message); return; }
   loadLegacyExcel();
   loadSaldos().then(renderCc);
+  loadEficacia().then(renderEfi);
 }
 
 // Histórico mensual y artículos disponibles: del último Excel completo, en segundo plano.
