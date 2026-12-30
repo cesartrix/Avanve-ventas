@@ -651,11 +651,14 @@ function supVendedor(cod, sup) {
 // Códigos de vendedores SIN supervisor conocido
 const NO_SUP_CODES = new Set([]);
 
-const SC = {'MARTIN PREVENTA':'#00d4aa','MARTIN':'#7b61ff','CRISTIAN':'#ff6b35','GONZALO':'#ffcc00','GONZALO ESPECIFICOS':'#40c4ff','MAXI':'#e040fb','SIN SUPERVISOR':'#5a6072'};
-const SL = {'MARTIN PREVENTA':'Martín Preventa','MARTIN':'Martín','CRISTIAN':'Cristian','GONZALO':'Gonzalo Preventa','GONZALO ESPECIFICOS':'Gonzalo Específicos','MAXI':'Maxi','SIN SUPERVISOR':'Sin sup.'};
-const SUPS = Object.keys(SC);
+const SC = {'MARTIN PREVENTA':'#00d4aa','MARTIN':'#7b61ff','CRISTIAN':'#ff6b35','GONZALO':'#ffcc00','GONZALO ESPECIFICOS':'#40c4ff','MAXI':'#e040fb','SIN SUPERVISOR':'#5a6072','MOSTRADOR':'#ff80ab'};
+const SL = {'MARTIN PREVENTA':'Martín Preventa','MARTIN':'Martín','CRISTIAN':'Cristian','GONZALO':'Gonzalo Preventa','GONZALO ESPECIFICOS':'Gonzalo Específicos','MAXI':'Maxi','SIN SUPERVISOR':'Sin sup.','MOSTRADOR':'Mostrador'};
+// Mesa "Mostrador": vendedores sin objetivo que solo van en la tabla de Avance y suman a la facturación
+// total. Viven en MOST (no en A ni en SUPS), así no entran en cobertura, SKU, ranking, histórico, etc.
+const MOSTRADOR_VEND = { '100': 'MOSTRADOR', '30': 'GOMEZ MARTÍN' };
+const SUPS = Object.keys(SC).filter(s => s !== 'MOSTRADOR');
 
-let A=[], COB=[], cur='TODOS', CH={}, skuSelectedCod=null, cobSel=null, entSel=null;
+let A=[], MOST=[], COB=[], cur='TODOS', CH={}, skuSelectedCod=null, cobSel=null, entSel=null;
 
 const fmt=v=>'$'+Math.round(v).toLocaleString('es-AR');
 const fmtS=v=>'$'+(v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'K':v.toFixed(0));
@@ -807,7 +810,7 @@ function buildData() {
   A = [];
   sel.data.vendedores.forEach(v => {
     const cod = String(v.codigo);
-    if (A.some(x => x.codigo === cod)) return;
+    if (MOSTRADOR_VEND[cod] || A.some(x => x.codigo === cod)) return;
     A.push({
       nombre: nombreApi(cod) || String(v.nombre || '').trim(), codigo: cod,
       supervisor: NO_SUP_CODES.has(cod) ? 'SIN SUPERVISOR' : (supVendedor(cod, normSup(v.supervisor)) || 'SIN SUPERVISOR'),
@@ -816,6 +819,11 @@ function buildData() {
       media_real: 0, media_nec: 0, cobro: 0, cantidad_sku: null, dia_visita: null,
     });
   });
+  MOST = Object.entries(MOSTRADOR_VEND).map(([cod, nom]) => ({
+    nombre: nombreApi(cod) || nom, codigo: cod, supervisor: 'MOSTRADOR', objetivo: 0,
+    facturacion: 0, facturacion_dia: 0, avance_pct: 0, proyeccion: 0, cumplimiento: 0,
+    media_real: 0, media_nec: 0, cobro: 0, cantidad_sku: null, dia_visita: null,
+  }));
   const conSup = A.filter(x => x.supervisor !== 'SIN SUPERVISOR');
   window.SUP_SUBTOTALS = {};
   SUPS.forEach(s => {
@@ -905,6 +913,17 @@ function applyChessApi() {
     x.cumplimiento = x.objetivo ? +(x.proyeccion / x.objetivo * 100).toFixed(1) : 0;
     x.media_nec = dias.rest > 0 ? r0((x.objetivo - x.facturacion) / dias.rest) : 0;
     x.cobro = r0(calcCobro(x));
+    x.cantidad_sku = api.sku_cur ? (api.sku_cur[x.codigo] ?? 0) : null;
+    x.dia_visita = api.dia_visita ? (api.dia_visita[x.codigo] || null) : null;
+  });
+  // Mostrador: solo facturación, proyección, media real y SKU (sin objetivo no hay avance, cumplimiento ni cobro)
+  MOST.forEach(x => {
+    const f = api.facturacion[x.codigo] || { facturacion: 0, facturacion_dia: 0 };
+    x.facturacion = r0(f.facturacion);
+    x.facturacion_dia = r0(f.facturacion_dia);
+    const mr = dias.trab > 0 ? x.facturacion / dias.trab : 0;
+    x.media_real = r0(mr);
+    x.proyeccion = mr * dias.mes;
     x.cantidad_sku = api.sku_cur ? (api.sku_cur[x.codigo] ?? 0) : null;
     x.dia_visita = api.dia_visita ? (api.dia_visita[x.codigo] || null) : null;
   });
@@ -1156,7 +1175,7 @@ function buildCSF(){dc('csf');const vals=SUPS.map(s=>A.filter(d=>d.supervisor===
 function buildCSC(){dc('csc');const vals=SUPS.map(s=>{const d=A.filter(x=>x.supervisor===s);return d.length?(d.reduce((a,x)=>a+x.cumplimiento,0)/d.length).toFixed(1):0;});CH['csc']=new Chart(document.getElementById('csc'),{type:'bar',data:{labels:SUPS.map(sl),datasets:[{data:vals.map(Number),backgroundColor:SUPS.map(s=>sc(s)+'bb'),borderColor:SUPS.map(s=>sc(s)),borderWidth:2,borderRadius:6}]},options:{...co(),plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.y.toFixed(1)+'%'}}},scales:{x:co().scales.x,y:{...co().scales.y,ticks:{...co().scales.y.ticks,callback:v=>v+'%'}}}}});}
 
 // ===== KPIs =====
-function buildKpiAv(){const d=filt(A);const dS=d.filter(x=>x.supervisor!=='SIN SUPERVISOR');const gt=window.GRAND_TOTAL;const _curSup=typeof curSup!=='undefined'?curSup:'TODOS';const useGT=gt&&_curSup==='TODOS';const tf=useGT?gt.facturacion:dS.reduce((s,x)=>s+x.facturacion,0),to=useGT?gt.objetivo:dS.reduce((s,x)=>s+x.objetivo,0),tfd=dS.reduce((s,x)=>s+(x.facturacion_dia||0),0),avgA=(dS.reduce((s,x)=>s+x.avance_pct,0)/(dS.length||1)).toFixed(1),avgC=useGT?(gt.proyeccion/gt.objetivo*100).toFixed(1):to>0?(dS.reduce((s,x)=>s+x.proyeccion,0)/to*100).toFixed(1):'0',ok=dS.filter(x=>x.cumplimiento>=100).length,tc=dS.reduce((s,x)=>s+x.cobro,0),skuTotal=window.SKU_TOTAL_EMPRESA;document.getElementById('kpi-av').innerHTML=`<div class="kpi"><div class="kl">Facturación</div><div class="kv kv-big">${fmt(tf)}</div><div class="ks">obj ${fmt(to)}</div></div><div class="kpi o"><div class="kl">Fact. del día</div><div class="kv kv-big">${fmt(tfd)}</div><div class="ks">hoy</div></div><div class="kpi p"><div class="kl">Cumpl. proy.</div><div class="kv">${avgC}%</div><div class="ks">proyectado</div></div><div class="kpi y"><div class="kl">En objetivo</div><div class="kv">${ok}/${d.length}</div><div class="ks">≥100%</div></div><div class="kpi"><div class="kl">Media nec.</div><div class="kv kv-big">${fmt(dS.reduce((s,x)=>s+(x.media_nec||0),0)/(dS.length||1))}</div><div class="ks">promedio</div></div><div class="kpi"><div class="kl">Skus total empresa</div><div class="kv">${skuTotal!=null?Number(skuTotal).toLocaleString('es-AR'):'—'}</div><div class="ks">general</div></div>`;}
+function buildKpiAv(){const d=filt(A);const dS=d.filter(x=>x.supervisor!=='SIN SUPERVISOR');const gt=window.GRAND_TOTAL;const _curSup=typeof curSup!=='undefined'?curSup:'TODOS';const useGT=gt&&_curSup==='TODOS';const mo=cur==='TODOS'?MOST:[],tf=(useGT?gt.facturacion:dS.reduce((s,x)=>s+x.facturacion,0))+mo.reduce((s,x)=>s+x.facturacion,0),to=useGT?gt.objetivo:dS.reduce((s,x)=>s+x.objetivo,0),tfd=dS.concat(mo).reduce((s,x)=>s+(x.facturacion_dia||0),0),avgA=(dS.reduce((s,x)=>s+x.avance_pct,0)/(dS.length||1)).toFixed(1),avgC=useGT?(gt.proyeccion/gt.objetivo*100).toFixed(1):to>0?(dS.reduce((s,x)=>s+x.proyeccion,0)/to*100).toFixed(1):'0',ok=dS.filter(x=>x.cumplimiento>=100).length,tc=dS.reduce((s,x)=>s+x.cobro,0),skuTotal=window.SKU_TOTAL_EMPRESA;document.getElementById('kpi-av').innerHTML=`<div class="kpi"><div class="kl">Facturación</div><div class="kv kv-big">${fmt(tf)}</div><div class="ks">obj ${fmt(to)}</div></div><div class="kpi o"><div class="kl">Fact. del día</div><div class="kv kv-big">${fmt(tfd)}</div><div class="ks">hoy</div></div><div class="kpi p"><div class="kl">Cumpl. proy.</div><div class="kv">${avgC}%</div><div class="ks">proyectado</div></div><div class="kpi y"><div class="kl">En objetivo</div><div class="kv">${ok}/${d.length}</div><div class="ks">≥100%</div></div><div class="kpi"><div class="kl">Media nec.</div><div class="kv kv-big">${fmt(dS.reduce((s,x)=>s+(x.media_nec||0),0)/(dS.length||1))}</div><div class="ks">promedio</div></div><div class="kpi"><div class="kl">Skus total empresa</div><div class="kv">${skuTotal!=null?Number(skuTotal).toLocaleString('es-AR'):'—'}</div><div class="ks">general</div></div>`;}
 function buildKpiCob(){const d=filt(COB);if(!d.length){document.getElementById('kpi-cob').innerHTML='';return;}const avg=(d.reduce((s,x)=>s+x.cobertura,0)/(d.length||1)).toFixed(1),tc=d.reduce((s,x)=>s+x.ccc,0),tca=d.reduce((s,x)=>s+x.cartera,0),ok=d.filter(x=>x.cobertura>=30).length;document.getElementById('kpi-cob').innerHTML=`<div class="kpi"><div class="kl">Cobertura prom.</div><div class="kv">${avg}%</div><div class="ks">objetivo 85%</div></div><div class="kpi o"><div class="kl">Total CCC</div><div class="kv">${tc}</div><div class="ks">cubiertos</div></div><div class="kpi p"><div class="kl">Cartera total</div><div class="kv">${tca}</div><div class="ks">clientes</div></div><div class="kpi y"><div class="kl">≥30% cobert.</div><div class="kv">${ok}/${d.length}</div><div class="ks">vendedores</div></div>`;}
 
 // ===== TABLES =====
@@ -1174,16 +1193,17 @@ function dvBarHtml(x){
 }
 function renderAv(){
   const q=(document.getElementById('sav').value||'').toLowerCase();
-  const base=filt(A).filter(x=>x.nombre.toLowerCase().includes(q));
+  const base=filt([...A,...MOST]).filter(x=>x.nombre.toLowerCase().includes(q));
 
   // Group by supervisor preserving order defined in SUPS, then SIN SUPERVISOR
-  const supOrder = cur==='TODOS' ? [...SUPS] : [cur];
+  const supOrder = cur==='TODOS' ? [...SUPS,'MOSTRADOR'] : [cur];
   let rows='', mcRows='', globalIdx=0;
 
   supOrder.forEach(sup=>{
-    const group = base.filter(x=>x.supervisor===sup).sort((a,b)=>b.cumplimiento-a.cumplimiento);
+    const group = base.filter(x=>x.supervisor===sup).sort((a,b)=>b.cumplimiento-a.cumplimiento||b.facturacion-a.facturacion);
     if(!group.length) return;
     const col=sc(sup);
+    const sinObj=sup==='MOSTRADOR'; // sin objetivo: columnas que dependen de él van vacías
 
     // Group header row
     rows+=`<tr class="sup-group-hdr"><td colspan="16" style="color:${col};border-bottom-color:${col}">
@@ -1202,22 +1222,22 @@ function renderAv(){
     group.forEach((x,i)=>{
       globalIdx++;
       const c=x.cumplimiento;
-      const badge=c>=100?'<span class="badge bg2">✓ Ok</span>':c>=80?'<span class="badge by2">⚠ Cerca</span>':'<span class="badge br2">✗ Bajo</span>';
+      const badge=sinObj?'—':c>=100?'<span class="badge bg2">✓ Ok</span>':c>=80?'<span class="badge by2">⚠ Cerca</span>':'<span class="badge br2">✗ Bajo</span>';
       const nomEsc=String(x.nombre).replace(/'/g,"\\'");
       rows+=`<tr class="hst-vendor-row" onclick="showDailyVendorChart('${x.codigo}','${nomEsc}')" title="Ver ventas y cobertura del mes por día">
         <td style="color:var(--muted)">${globalIdx}</td>
         <td style="color:var(--muted);font-size:0.62rem">${i+1}°</td>
         <td class="nc"><span style="font-family:'Roboto Mono',monospace;font-size:0.62rem;color:var(--muted);margin-right:5px">${x.codigo}</span>${x.nombre}</td>
         <td>${dvBarHtml(x)}</td>
-        <td>${fmt(x.objetivo)}</td>
+        <td>${sinObj?'—':fmt(x.objetivo)}</td>
         <td>${fmt(x.facturacion)}</td>
         <td>${x.facturacion_dia?fmt(x.facturacion_dia):'—'}</td>
         <td>${fmt(x.proyeccion)}</td>
-        <td><div class="mbw"><div class="mbbg"><div class="mbf ${x.avance_pct<15?'d':''}" style="width:${Math.min(x.avance_pct*100/40,100)}%"></div></div><span class="${x.avance_pct>=20?'ph':x.avance_pct>=12?'pm':'pl'}">${x.avance_pct}%</span></div></td>
-        <td class="${c>=100?'ph':c>=80?'pm':'pl'}" style="font-weight:700">${c}%</td>
+        <td>${sinObj?'—':`<div class="mbw"><div class="mbbg"><div class="mbf ${x.avance_pct<15?'d':''}" style="width:${Math.min(x.avance_pct*100/40,100)}%"></div></div><span class="${x.avance_pct>=20?'ph':x.avance_pct>=12?'pm':'pl'}">${x.avance_pct}%</span></div>`}</td>
+        <td class="${sinObj?'':c>=100?'ph':c>=80?'pm':'pl'}" style="font-weight:700">${sinObj?'—':c+'%'}</td>
         <td>${(()=>{const cv=covOf(x.codigo);return cccCartHtml(cv?cv.ccc:null,cv?cv.cartera:null);})()}</td>
         <td>${fmt(x.media_real)}</td>
-        <td>${fmt(x.media_nec)}</td>
+        <td>${sinObj?'—':fmt(x.media_nec)}</td>
         <td title="${cobroTitle(x)}">${x.cobro?fmt(x.cobro):'—'}</td>
         <td style="color:var(--text);font-weight:600">${x.cantidad_sku!=null?x.cantidad_sku:'—'}</td>
         <td>${badge}</td>
@@ -1228,12 +1248,12 @@ function renderAv(){
         <div class="mcr"><span>Facturado</span><span>${fmt(x.facturacion)}</span></div>
         <div class="mcr"><span>Fact. Día</span><span>${x.facturacion_dia?fmt(x.facturacion_dia):"—"}</span></div>
         <div class="mcr"><span>Proyección</span><span>${fmt(x.proyeccion)}</span></div>
-        <div class="mcr"><span>Objetivo</span><span>${fmt(x.objetivo)}</span></div>
-        <div class="mcr"><span>Avance</span><span>${x.avance_pct}%</span></div>
-        <div class="mcr"><span>Cumpl.</span><span style="color:${gc(c)};font-weight:700">${c}%</span></div>
+        <div class="mcr"><span>Objetivo</span><span>${sinObj?'—':fmt(x.objetivo)}</span></div>
+        <div class="mcr"><span>Avance</span><span>${sinObj?'—':x.avance_pct+'%'}</span></div>
+        <div class="mcr"><span>Cumpl.</span><span style="color:${sinObj?'inherit':gc(c)};font-weight:700">${sinObj?'—':c+'%'}</span></div>
         <div class="mcr"><span>CCC/Cartera</span><span>${(()=>{const cv=covOf(x.codigo);return cv&&cv.cartera?`${(cv.ccc/cv.cartera*100).toFixed(1)}% (${cv.ccc}/${cv.cartera})`:'—';})()}</span></div>
         <div class="mcr"><span>Media real</span><span>${fmt(x.media_real)}</span></div>
-        <div class="mcr"><span>Media nec.</span><span>${fmt(x.media_nec)}</span></div>
+        <div class="mcr"><span>Media nec.</span><span>${sinObj?'—':fmt(x.media_nec)}</span></div>
         <div class="mcr"><span>Cobro</span><span title="${cobroTitle(x)}">${x.cobro?fmt(x.cobro):"—"}</span></div>
         <div class="mcr"><span>Cant. SKU</span><span>${x.cantidad_sku!=null?x.cantidad_sku:"—"}</span></div>
       </div>`;
@@ -1270,18 +1290,18 @@ function renderAv(){
       <td colspan="2" style="color:#ffffff">&nbsp;</td>
       <td style="color:#ffffff;font-weight:800">${sl(sup)}</td>
       <td>${dvBarHtml({dia_visita:dvGrp})}</td>
-      <td style="color:#ffffff">${fmt(to)}</td>
+      <td style="color:#ffffff">${sinObj?'—':fmt(to)}</td>
       <td style="color:#ffffff">${fmt(tf)}</td>
       <td style="color:#ffffff">${fmt(group.reduce((s,x)=>s+x.facturacion_dia,0))}</td>
       <td style="color:#ffffff">${fmt(tp)}</td>
       <td></td>
-      <td style="color:${gc(+avgC)};font-weight:800">${avgC}%</td>
+      <td style="color:${sinObj?'#ffffff':gc(+avgC)};font-weight:800">${sinObj?'—':avgC+'%'}</td>
       <td style="color:#ffffff">${_covGrp.length?cccCartHtml(gCCC,gCAR):'—'}</td>
       <td style="color:#ffffff">${fmt(tMR)}</td>
-      <td style="color:#ffffff">${fmt(tMN)}</td>
+      <td style="color:#ffffff">${sinObj?'—':fmt(tMN)}</td>
       <td>${tc?fmt(tc):'—'}</td>
       <td style="color:#ffffff;font-weight:800">${tSku!=null?tSku:'—'}</td>
-      <td style="color:var(--accent)">${ok}/${group.length} ok</td>
+      <td style="color:var(--accent)">${sinObj?'—':`${ok}/${group.length} ok`}</td>
     </tr>`;
   });
 
@@ -2418,10 +2438,11 @@ ${document.querySelector('style').textContent}
 </main>
 <script>
 const A=${JSON.stringify(A)};
+const MOST=${JSON.stringify(MOST)};
 const COB=${JSON.stringify(COB)};
-const SC={'MARTIN PREVENTA':'#00d4aa','MARTIN':'#7b61ff','CRISTIAN':'#ff6b35','GONZALO':'#ffcc00','GONZALO ESPECIFICOS':'#40c4ff','MAXI':'#e040fb','SIN SUPERVISOR':'#5a6072'};
-const SL={'MARTIN PREVENTA':'Martín Preventa','MARTIN':'Martín','CRISTIAN':'Cristian','GONZALO':'Gonzalo Preventa','GONZALO ESPECIFICOS':'Gonzalo Específicos','MAXI':'Maxi','SIN SUPERVISOR':'Sin sup.'};
-const SUPS=Object.keys(SC);
+const SC={'MARTIN PREVENTA':'#00d4aa','MARTIN':'#7b61ff','CRISTIAN':'#ff6b35','GONZALO':'#ffcc00','GONZALO ESPECIFICOS':'#40c4ff','MAXI':'#e040fb','SIN SUPERVISOR':'#5a6072','MOSTRADOR':'#ff80ab'};
+const SL={'MARTIN PREVENTA':'Martín Preventa','MARTIN':'Martín','CRISTIAN':'Cristian','GONZALO':'Gonzalo Preventa','GONZALO ESPECIFICOS':'Gonzalo Específicos','MAXI':'Maxi','SIN SUPERVISOR':'Sin sup.','MOSTRADOR':'Mostrador'};
+const SUPS=Object.keys(SC).filter(s=>s!=='MOSTRADOR');
 let cur='TODOS',CH={};
 const fmt=v=>'$'+Math.round(v).toLocaleString('es-AR');
 const fmtS=v=>'$'+(v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'K':v.toFixed(0));
@@ -2441,27 +2462,27 @@ function buildCCCC(){dc('cccc');const d=filt(COB).sort((a,b)=>b.cobertura-a.cobe
 function buildDist(){dc('cdist');const d=filt(A);const b={'<50%':0,'50-80%':0,'80-100%':0,'>100%':0};d.forEach(x=>{if(x.cumplimiento<50)b['<50%']++;else if(x.cumplimiento<80)b['50-80%']++;else if(x.cumplimiento<100)b['80-100%']++;else b['>100%']++;});CH['cdist']=new Chart(document.getElementById('cdist'),{type:'doughnut',data:{labels:Object.keys(b),datasets:[{data:Object.values(b),backgroundColor:['#ff4545cc','#ffcc00cc','#7b61ffcc','#00d4aacc'],borderColor:['#ff4545','#ffcc00','#7b61ff','#00d4aa'],borderWidth:2}]},options:{responsive:true,maintainAspectRatio:true,plugins:{legend:{display:true,labels:{color:'#e8eaf0',font:{size:11}}}}}});document.getElementById('dstats').innerHTML=\`<div class="kpi" style="text-align:center"><div class="kl">&lt;50%</div><div class="kv" style="color:#ff4545">\${b['<50%']}</div></div><div class="kpi" style="text-align:center"><div class="kl">50-80%</div><div class="kv" style="color:#ffcc00">\${b['50-80%']}</div></div><div class="kpi" style="text-align:center"><div class="kl">80-100%</div><div class="kv" style="color:#7b61ff">\${b['80-100%']}</div></div><div class="kpi" style="text-align:center"><div class="kl">&gt;100%</div><div class="kv" style="color:#00d4aa">\${b['>100%']}</div></div>\`;}
 function buildCSF(){dc('csf');const vals=SUPS.map(s=>A.filter(d=>d.supervisor===s).reduce((a,d)=>a+d.facturacion,0)/1e6);CH['csf']=new Chart(document.getElementById('csf'),{type:'bar',data:{labels:SUPS.map(sl),datasets:[{data:vals,backgroundColor:SUPS.map(s=>sc(s)+'bb'),borderColor:SUPS.map(s=>sc(s)),borderWidth:2,borderRadius:6}]},options:{...co(),plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'$'+c.parsed.y.toFixed(1)+'M'}}},scales:{x:co().scales.x,y:{...co().scales.y,ticks:{...co().scales.y.ticks,callback:v=>'$'+v+'M'}}}}});}
 function buildCSC(){dc('csc');const vals=SUPS.map(s=>{const d=A.filter(x=>x.supervisor===s);return d.length?(d.reduce((a,x)=>a+x.cumplimiento,0)/d.length).toFixed(1):0;});CH['csc']=new Chart(document.getElementById('csc'),{type:'bar',data:{labels:SUPS.map(sl),datasets:[{data:vals.map(Number),backgroundColor:SUPS.map(s=>sc(s)+'bb'),borderColor:SUPS.map(s=>sc(s)),borderWidth:2,borderRadius:6}]},options:{...co(),plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.parsed.y.toFixed(1)+'%'}}},scales:{x:co().scales.x,y:{...co().scales.y,ticks:{...co().scales.y.ticks,callback:v=>v+'%'}}}}});}
-function buildKpiAv(){const d=filt(A);const dS=d.filter(x=>x.supervisor!=='SIN SUPERVISOR');const gt=window.GRAND_TOTAL;const _curSup=typeof curSup!=='undefined'?curSup:'TODOS';const useGT=gt&&_curSup==='TODOS';const tf=useGT?gt.facturacion:dS.reduce((s,x)=>s+x.facturacion,0),to=useGT?gt.objetivo:dS.reduce((s,x)=>s+x.objetivo,0),tfd=dS.reduce((s,x)=>s+(x.facturacion_dia||0),0),avgA=(dS.reduce((s,x)=>s+x.avance_pct,0)/(dS.length||1)).toFixed(1),avgC=useGT?(gt.proyeccion/gt.objetivo*100).toFixed(1):to>0?(dS.reduce((s,x)=>s+x.proyeccion,0)/to*100).toFixed(1):'0',ok=dS.filter(x=>x.cumplimiento>=100).length,tc=dS.reduce((s,x)=>s+x.cobro,0);document.getElementById('kpi-av').innerHTML=\`<div class="kpi"><div class="kl">Facturación</div><div class="kv kv-big">\${fmt(tf)}</div><div class="ks">obj \${fmt(to)}</div></div><div class="kpi o"><div class="kl">Fact. del día</div><div class="kv kv-big">\${fmt(tfd)}</div><div class="ks">hoy</div></div><div class="kpi p"><div class="kl">Cumpl. proy.</div><div class="kv">\${avgC}%</div><div class="ks">proyectado</div></div><div class="kpi y"><div class="kl">En objetivo</div><div class="kv">\${ok}/\${d.length}</div><div class="ks">≥100%</div></div><div class="kpi"><div class="kl">Cobros</div><div class="kv kv-big">\${fmt(tc)}</div><div class="ks">total cobrado</div></div>\`;}
+function buildKpiAv(){const d=filt(A);const dS=d.filter(x=>x.supervisor!=='SIN SUPERVISOR');const gt=window.GRAND_TOTAL;const _curSup=typeof curSup!=='undefined'?curSup:'TODOS';const useGT=gt&&_curSup==='TODOS';const mo=cur==='TODOS'?MOST:[],tf=(useGT?gt.facturacion:dS.reduce((s,x)=>s+x.facturacion,0))+mo.reduce((s,x)=>s+x.facturacion,0),to=useGT?gt.objetivo:dS.reduce((s,x)=>s+x.objetivo,0),tfd=dS.concat(mo).reduce((s,x)=>s+(x.facturacion_dia||0),0),avgA=(dS.reduce((s,x)=>s+x.avance_pct,0)/(dS.length||1)).toFixed(1),avgC=useGT?(gt.proyeccion/gt.objetivo*100).toFixed(1):to>0?(dS.reduce((s,x)=>s+x.proyeccion,0)/to*100).toFixed(1):'0',ok=dS.filter(x=>x.cumplimiento>=100).length,tc=dS.reduce((s,x)=>s+x.cobro,0);document.getElementById('kpi-av').innerHTML=\`<div class="kpi"><div class="kl">Facturación</div><div class="kv kv-big">\${fmt(tf)}</div><div class="ks">obj \${fmt(to)}</div></div><div class="kpi o"><div class="kl">Fact. del día</div><div class="kv kv-big">\${fmt(tfd)}</div><div class="ks">hoy</div></div><div class="kpi p"><div class="kl">Cumpl. proy.</div><div class="kv">\${avgC}%</div><div class="ks">proyectado</div></div><div class="kpi y"><div class="kl">En objetivo</div><div class="kv">\${ok}/\${d.length}</div><div class="ks">≥100%</div></div><div class="kpi"><div class="kl">Cobros</div><div class="kv kv-big">\${fmt(tc)}</div><div class="ks">total cobrado</div></div>\`;}
 function buildKpiCob(){const d=filt(COB);if(!d.length){document.getElementById('kpi-cob').innerHTML='';return;}const avg=(d.reduce((s,x)=>s+x.cobertura,0)/(d.length||1)).toFixed(1),tc=d.reduce((s,x)=>s+x.ccc,0),tca=d.reduce((s,x)=>s+x.cartera,0),ok=d.filter(x=>x.cobertura>=30).length;document.getElementById('kpi-cob').innerHTML=\`<div class="kpi"><div class="kl">Cobertura prom.</div><div class="kv">\${avg}%</div><div class="ks">objetivo 85%</div></div><div class="kpi o"><div class="kl">Total CCC</div><div class="kv">\${tc}</div><div class="ks">cubiertos</div></div><div class="kpi p"><div class="kl">Cartera total</div><div class="kv">\${tca}</div><div class="ks">clientes</div></div><div class="kpi y"><div class="kl">≥30% cobert.</div><div class="kv">\${ok}/\${d.length}</div><div class="ks">vendedores</div></div>\`;}
 function renderAv(){
   const q=(document.getElementById('sav').value||'').toLowerCase();
-  const base=filt(A).filter(x=>x.nombre.toLowerCase().includes(q));
-  const supOrder=cur==='TODOS'?[...SUPS]:[cur];
+  const base=filt([...A,...MOST]).filter(x=>x.nombre.toLowerCase().includes(q));
+  const supOrder=cur==='TODOS'?[...SUPS,'MOSTRADOR']:[cur];
   let rows='',mcRows='',globalIdx=0;
   supOrder.forEach(sup=>{
-    const group=base.filter(x=>x.supervisor===sup).sort((a,b)=>b.cumplimiento-a.cumplimiento);
+    const group=base.filter(x=>x.supervisor===sup).sort((a,b)=>b.cumplimiento-a.cumplimiento||b.facturacion-a.facturacion);
     if(!group.length)return;
-    const col=sc(sup);
+    const col=sc(sup),sinObj=sup==='MOSTRADOR';
     rows+=\`<tr class="sup-group-hdr"><td colspan="12" style="color:\${col};border-bottom-color:\${col}"><span style="display:inline-flex;align-items:center;gap:8px;"><span style="width:8px;height:8px;border-radius:50%;background:\${col};display:inline-block"></span>\${sl(sup)}<span style="font-family:'Roboto Mono',monospace;font-size:0.6rem;font-weight:400;color:var(--muted)">\${group.length} vendedores</span></span></td></tr>\`;
     mcRows+=\`<div style="display:flex;align-items:center;gap:7px;padding:8px 0 4px;font-size:0.68rem;font-weight:800;text-transform:uppercase;letter-spacing:1.2px;color:\${col}"><span style="width:7px;height:7px;border-radius:50%;background:\${col};display:inline-block"></span>\${sl(sup)}</div>\`;
     group.forEach((x,i)=>{
       globalIdx++;
-      const c=x.cumplimiento,badge=c>=100?'<span class="badge bg2">✓ Ok</span>':c>=80?'<span class="badge by2">⚠ Cerca</span>':'<span class="badge br2">✗ Bajo</span>';
-      rows+=\`<tr><td style="color:var(--muted)">\${globalIdx}</td><td style="color:var(--muted);font-size:0.62rem">\${i+1}°</td><td class="nc"><span style="font-family:'Roboto Mono',monospace;font-size:0.62rem;color:var(--muted);margin-right:5px">\${x.codigo}</span>\${x.nombre}</td><td>\${fmt(x.objetivo)}</td><td>\${fmt(x.facturacion)}</td><td>\${x.facturacion_dia?fmt(x.facturacion_dia):'—'}</td><td>\${fmt(x.proyeccion)}</td><td><div class="mbw"><div class="mbbg"><div class="mbf \${x.avance_pct<15?'d':''}" style="width:\${Math.min(x.avance_pct*100/40,100)}%"></div></div><span class="\${x.avance_pct>=20?'ph':x.avance_pct>=12?'pm':'pl'}">\${x.avance_pct}%</span></div></td><td class="\${c>=100?'ph':c>=80?'pm':'pl'}" style="font-weight:700">\${c}%</td><td>\${fmt(x.media_real)}</td><td>\${fmt(x.media_nec)}</td><td>\${x.cobro?fmt(x.cobro):'—'}</td><td style="color:var(--text);font-weight:600">\${x.cantidad_sku!=null?x.cantidad_sku:'—'}</td><td>\${badge}</td></tr>\`;
-      mcRows+=\`<div class="mcard" style="border-left:3px solid \${col}"><div class="mcnm"><span style="font-family:'Roboto Mono',monospace;font-size:0.62rem;color:var(--muted);margin-right:4px">\${x.codigo}</span>\${i+1}. \${x.nombre}</div><div class="mcr"><span>Facturado</span><span>\${fmt(x.facturacion)}</span></div><div class="mcr"><span>Fact. Día</span><span>\${x.facturacion_dia?fmt(x.facturacion_dia):"—"}</span></div><div class="mcr"><span>Objetivo</span><span>\${fmt(x.objetivo)}</span></div><div class="mcr"><span>Avance</span><span>\${x.avance_pct}%</span></div><div class="mcr"><span>Cumpl.</span><span style="color:\${gc(c)};font-weight:700">\${c}%</span></div><div class="mcr"><span>Media real</span><span>\${fmt(x.media_real)}</span></div></div>\`;
+      const c=x.cumplimiento,badge=sinObj?'—':c>=100?'<span class="badge bg2">✓ Ok</span>':c>=80?'<span class="badge by2">⚠ Cerca</span>':'<span class="badge br2">✗ Bajo</span>';
+      rows+=\`<tr><td style="color:var(--muted)">\${globalIdx}</td><td style="color:var(--muted);font-size:0.62rem">\${i+1}°</td><td class="nc"><span style="font-family:'Roboto Mono',monospace;font-size:0.62rem;color:var(--muted);margin-right:5px">\${x.codigo}</span>\${x.nombre}</td><td>\${sinObj?'—':fmt(x.objetivo)}</td><td>\${fmt(x.facturacion)}</td><td>\${x.facturacion_dia?fmt(x.facturacion_dia):'—'}</td><td>\${fmt(x.proyeccion)}</td><td>\${sinObj?'—':\`<div class="mbw"><div class="mbbg"><div class="mbf \${x.avance_pct<15?'d':''}" style="width:\${Math.min(x.avance_pct*100/40,100)}%"></div></div><span class="\${x.avance_pct>=20?'ph':x.avance_pct>=12?'pm':'pl'}">\${x.avance_pct}%</span></div>\`}</td><td class="\${sinObj?'':c>=100?'ph':c>=80?'pm':'pl'}" style="font-weight:700">\${sinObj?'—':c+'%'}</td><td>\${fmt(x.media_real)}</td><td>\${sinObj?'—':fmt(x.media_nec)}</td><td>\${x.cobro?fmt(x.cobro):'—'}</td><td style="color:var(--text);font-weight:600">\${x.cantidad_sku!=null?x.cantidad_sku:'—'}</td><td>\${badge}</td></tr>\`;
+      mcRows+=\`<div class="mcard" style="border-left:3px solid \${col}"><div class="mcnm"><span style="font-family:'Roboto Mono',monospace;font-size:0.62rem;color:var(--muted);margin-right:4px">\${x.codigo}</span>\${i+1}. \${x.nombre}</div><div class="mcr"><span>Facturado</span><span>\${fmt(x.facturacion)}</span></div><div class="mcr"><span>Fact. Día</span><span>\${x.facturacion_dia?fmt(x.facturacion_dia):"—"}</span></div><div class="mcr"><span>Objetivo</span><span>\${sinObj?'—':fmt(x.objetivo)}</span></div><div class="mcr"><span>Avance</span><span>\${sinObj?'—':x.avance_pct+'%'}</span></div><div class="mcr"><span>Cumpl.</span><span style="color:\${sinObj?'inherit':gc(c)};font-weight:700">\${sinObj?'—':c+'%'}</span></div><div class="mcr"><span>Media real</span><span>\${fmt(x.media_real)}</span></div></div>\`;
     });
     const tf=group.reduce((s,x)=>s+x.facturacion,0),to=group.reduce((s,x)=>s+x.objetivo,0),avgC=(group.reduce((s,x)=>s+x.cumplimiento,0)/group.length).toFixed(1),ok=group.filter(x=>x.cumplimiento>=100).length,tc=group.reduce((s,x)=>s+x.cobro,0);
-    rows+=\`<tr class="sup-group-sum"><td colspan="2" style="color:\${col}">Subtotal</td><td style="color:\${col}">\${group.length} vendedores</td><td>\${fmt(to)}</td><td>\${fmt(tf)}</td><td></td><td></td><td></td><td style="color:\${gc(+avgC)}">\${avgC}%</td><td colspan="2"></td><td>\${tc?fmt(tc):'—'}</td><td></td><td style="color:var(--accent)">\${ok}/\${group.length} ok</td></tr>\`;
+    rows+=\`<tr class="sup-group-sum"><td colspan="2" style="color:\${col}">Subtotal</td><td style="color:\${col}">\${group.length} vendedores</td><td>\${sinObj?'—':fmt(to)}</td><td>\${fmt(tf)}</td><td></td><td></td><td></td><td style="color:\${sinObj?'inherit':gc(+avgC)}">\${sinObj?'—':avgC+'%'}</td><td colspan="2"></td><td>\${tc?fmt(tc):'—'}</td><td></td><td style="color:var(--accent)">\${sinObj?'—':ok+'/'+group.length+' ok'}</td></tr>\`;
   });
   document.getElementById('tb-av').innerHTML=rows;
   document.getElementById('mc-av').innerHTML=mcRows;
